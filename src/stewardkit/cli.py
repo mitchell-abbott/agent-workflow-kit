@@ -745,7 +745,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=("auto", "symlink", "copy"),
         default="auto",
-        help="Install mode (default: auto — symlink on macOS/Linux with copy fallback, copy on Windows).",
+        help=(
+            "Install mode (default: auto — copy on Windows or bundled wheel _kit_data; "
+            "symlink with copy fallback on macOS/Linux source checkouts)."
+        ),
     )
     p_inst.add_argument(
         "--with-global-rules",
