@@ -1,14 +1,14 @@
 # Configuration & CLI Reference
 
-Complete reference for `agent-workflow-kit` configuration files (`.workflow-kit.toml`, `.workflow-kit.local.toml`, and user-level `config.toml`), 4-layer precedence across Project, Global, and Excluded modes, opt-in gates, and all eight CLI subcommands.
+Complete reference for `stewardkit` configuration files (`.stewardkit.toml`, `.stewardkit.local.toml`, and user-level `config.toml`), 4-layer precedence across Project, Global, and Excluded modes, opt-in gates, and all eight CLI subcommands.
 
 For a quick introduction and install guide, see [README.md](../README.md). For implementation internals, see [docs/how-it-works.md](how-it-works.md).
 
 ## Contents
 
 - [1. Configuration Architecture & 4-Layer Precedence](#1-configuration-architecture--4-layer-precedence)
-- [2. Shared Repo Config (`.workflow-kit.toml`)](#2-shared-repo-config-workflow-kittoml)
-- [3. Local Repo Overrides (`.workflow-kit.local.toml`)](#3-local-repo-overrides-workflow-kitlocaltoml)
+- [2. Shared Repo Config (`.stewardkit.toml`)](#2-shared-repo-config-stewardkittoml)
+- [3. Local Repo Overrides (`.stewardkit.local.toml`)](#3-local-repo-overrides-stewardkitlocaltoml)
 - [4. User-Level Config & Automatic Global Mode](#4-user-level-config--automatic-global-mode)
 - [5. Opt-In Gates Deep Dive](#5-opt-in-gates-deep-dive)
 - [6. Complete CLI Reference](#6-complete-cli-reference)
@@ -17,42 +17,42 @@ For a quick introduction and install guide, see [README.md](../README.md). For i
 
 ## 1. Configuration Architecture & 4-Layer Precedence
 
-`agent-workflow-kit` resolves effective configuration through a deterministic 4-layer precedence chain (`profile -> user -> shared -> local`), inspecting each key's origin (`"default"`, `"profile"`, `"user"`, `"shared"`, or `"local"`) via `workflow-kit config`:
+`stewardkit` resolves effective configuration through a deterministic 4-layer precedence chain (`profile -> user -> shared -> local`), inspecting each key's origin (`"default"`, `"profile"`, `"user"`, `"shared"`, or `"local"`) via `stewardkit config`:
 
 ```text
 Layer 1: Profile & Schema Defaults        (PROFILE_DEFAULTS[profile] + schema defaults)
     │
     ▼
-Layer 2: User-Level Config                (~/.config/workflow-kit/config.toml)
+Layer 2: User-Level Config                (~/.config/stewardkit/config.toml)
     │    • Project Mode: fills ONLY omitted keys from the 7-key personal/machine allowlist
     │    • Global Mode:  applies all 14 user-level keys (profile, git, hygiene, docs, projectless)
     ▼
-Layer 3: Shared Repo Config               (.workflow-kit.toml — committed, Project Mode only)
+Layer 3: Shared Repo Config               (.stewardkit.toml — committed, Project Mode only)
     │    • Team/CI source of truth; wins over Layer 1 and Layer 2
     ▼
-Layer 4: Local Repo Override              (.workflow-kit.local.toml — gitignored, 7-key allowlist)
+Layer 4: Local Repo Override              (.stewardkit.local.toml — gitignored, 7-key allowlist)
          • Highest precedence for personal/machine preferences only; never weakens team gates
 ```
 
 ### Operating Mode Matrix
 
-| Mode (`workflow-kit config`) | When It Activates | Active Layers | Repo Footprint | `external_state_dir` | `workflow-kit doctor` Behavior |
+| Mode (`stewardkit config`) | When It Activates | Active Layers | Repo Footprint | `external_state_dir` | `stewardkit doctor` Behavior |
 | --- | --- | --- | --- | --- | --- |
-| **`project`** | `.workflow-kit.toml` exists in the repo root (always wins, even if the repo sits under `projectless.exclude_paths`) | Layer 1 -> Layer 2 (7 keys) -> Layer 3 -> Layer 4 (7 keys) | Committed `.workflow-kit.toml` + managed harness shims | `null` | Runs all 10 checks (`repo_sync`, `git_hygiene`, `tests_parity` when enabled) |
-| **`global`** | Existing directory with no `.workflow-kit.toml` and not matched by `projectless.exclude_paths` | Layer 1 -> Layer 2 (full 14 keys + inferred git default branch) -> Layer 4 (7 keys, if present) | **Zero** — never creates kit files in the repo | Computed when `state_mode = "external"`, else `null` | Skips `repo_sync` & `tests_parity` (`PASS`); passes `git_hygiene` on non-git scratch folders |
-| **`excluded`** | No `.workflow-kit.toml` and resolved path matches `projectless.exclude_paths` | Layer 1 -> Layer 2 -> Layer 4 (workflow automation silenced) | **Zero** | `null` | Skips `repo_sync`, `git_hygiene`, and `tests_parity` (`PASS`) |
+| **`project`** | `.stewardkit.toml` exists in the repo root (always wins, even if the repo sits under `projectless.exclude_paths`) | Layer 1 -> Layer 2 (7 keys) -> Layer 3 -> Layer 4 (7 keys) | Committed `.stewardkit.toml` + managed harness shims | `null` | Runs all 10 checks (`repo_sync`, `git_hygiene`, `tests_parity` when enabled) |
+| **`global`** | Existing directory with no `.stewardkit.toml` and not matched by `projectless.exclude_paths` | Layer 1 -> Layer 2 (full 14 keys + inferred git default branch) -> Layer 4 (7 keys, if present) | **Zero** — never creates kit files in the repo | Computed when `state_mode = "external"`, else `null` | Skips `repo_sync` & `tests_parity` (`PASS`); passes `git_hygiene` on non-git scratch folders |
+| **`excluded`** | No `.stewardkit.toml` and resolved path matches `projectless.exclude_paths` | Layer 1 -> Layer 2 -> Layer 4 (workflow automation silenced) | **Zero** | `null` | Skips `repo_sync`, `git_hygiene`, and `tests_parity` (`PASS`) |
 
-> **Inspect effective values anytime:** Run `workflow-kit config` (or `workflow-kit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `warnings`, effective values, and per-key provenance.
+> **Inspect effective values anytime:** Run `stewardkit config` (or `stewardkit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `warnings`, effective values, and per-key provenance.
 
 ---
 
-## 2. Shared Repo Config (`.workflow-kit.toml`)
+## 2. Shared Repo Config (`.stewardkit.toml`)
 
-`.workflow-kit.toml` is the committed source of truth for team and CI workflow policy. All settings live under `[workflow_kit]` and its five sub-tables (`git`, `hygiene`, `bar`, `docs`, `tests`).
+`.stewardkit.toml` is the committed source of truth for team and CI workflow policy. All settings live under `[stewardkit]` and its five sub-tables (`git`, `hygiene`, `bar`, `docs`, `tests`).
 
 ### Minimal vs. `--full` Generation & Profile Switching
 
-By default, `workflow-kit init` writes a **minimal** `.workflow-kit.toml` that omits any of the **7 profile-governed keys** whose value matches `PROFILE_DEFAULTS[profile]`:
+By default, `stewardkit init` writes a **minimal** `.stewardkit.toml` that omits any of the **7 profile-governed keys** whose value matches `PROFILE_DEFAULTS[profile]`:
 
 - `orchestration_mode`
 - `git.delivery_mode`
@@ -62,23 +62,23 @@ By default, `workflow-kit init` writes a **minimal** `.workflow-kit.toml` that o
 - `bar.no_test_figures_in_docs`
 - `bar.require_tests_doc_parity`
 
-Because matching keys are omitted, changing `profile = "standard"` to `profile = "strict"` (or `"light"`) automatically switches all seven profile-governed defaults on the next command. Any key you write explicitly in `.workflow-kit.toml` stays pinned even if you switch `profile` later. Pass `--full` to `workflow-kit init` if you prefer to materialize all seven keys explicitly up front.
+Because matching keys are omitted, changing `profile = "standard"` to `profile = "strict"` (or `"light"`) automatically switches all seven profile-governed defaults on the next command. Any key you write explicitly in `.stewardkit.toml` stays pinned even if you switch `profile` later. Pass `--full` to `stewardkit init` if you prefer to materialize all seven keys explicitly up front.
 
-### When Do I Need to Run `workflow-kit sync`?
+### When Do I Need to Run `stewardkit sync`?
 
-Synced managed blocks (`<!-- workflow-kit:start --> ... <!-- workflow-kit:end -->`) point generically to `.workflow-kit.toml` keys instead of baking concrete values into Markdown files. The sole exception is GitHub Copilot's YAML `applyTo:` frontmatter in `.github/instructions/workflow-kit.instructions.md`, which Copilot reads natively from frontmatter.
+Synced managed blocks (`<!-- stewardkit:start --> ... <!-- stewardkit:end -->`) point generically to `.stewardkit.toml` keys instead of baking concrete values into Markdown files. The sole exception is GitHub Copilot's YAML `applyTo:` frontmatter in `.github/instructions/stewardkit.instructions.md`, which Copilot reads natively from frontmatter.
 
-| Change You Made | Run `workflow-kit sync`? | Why |
+| Change You Made | Run `stewardkit sync`? | Why |
 | --- | --- | --- |
 | Changed `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, or `copilot_apply_to` | **Yes** | Adds/updates managed harness files or syncs Copilot's `applyTo:` frontmatter. |
-| Upgraded `agent-workflow-kit` to a newer version | **Yes** | Refreshes managed block wording if the template changed. |
+| Upgraded `stewardkit` to a newer version | **Yes** | Refreshes managed block wording if the template changed. |
 | Changed `profile`, `orchestration_mode`, `recommended_specialist_catalog`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` | **No** | Managed blocks reference these keys generically; changes take effect immediately. |
-| Edited `.workflow-kit.local.toml` or `~/.config/workflow-kit/config.toml` | **No** | `sync` reads shared `.workflow-kit.toml` only (`include_local=False`, `include_user=False`). |
+| Edited `.stewardkit.local.toml` or `~/.config/stewardkit/config.toml` | **No** | `sync` reads shared `.stewardkit.toml` only (`include_local=False`, `include_user=False`). |
 
-### Complete Annotated `.workflow-kit.toml` Example
+### Complete Annotated `.stewardkit.toml` Example
 
 ```toml
-[workflow_kit]
+[stewardkit]
 schema_version = 1                     # Config schema version (>= 1)
 profile = "standard"                   # "light" | "standard" | "strict"
 # orchestration_mode = "auto"          # Omitted in minimal output when matching profile
@@ -92,29 +92,29 @@ copilot_apply_to = "**"                # Synced into Copilot scoped instructions
 skills_mode = "global"                 # Always "global" (never copies skills into repos)
 recommended_specialist_catalog = "https://github.com/msitarzewski/agency-agents"
 
-[workflow_kit.git]
+[stewardkit.git]
 default_branch = "main"                # Protected default branch
 # delivery_mode = "pull-request"       # Omitted in minimal output when matching profile
 merge_strategy = "no-ff"               # "no-ff" | "squash" | "ff-only"
 blocked_staged_globs = [
-  ".env", ".env.*", ".workflow-kit.local.toml",
+  ".env", ".env.*", ".stewardkit.local.toml",
   "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key",
 ]
 
-[workflow_kit.hygiene]
+[stewardkit.hygiene]
 min_free_disk_gb = 5.0                 # Finite float >= 0 (0 disables disk check)
 disk_check_path = ""                   # "" checks repo root; external paths go in local/user config
 # max_followups_before_checkin = 2     # Omitted in minimal output when matching profile
 # allow_overnight_loops = false        # Omitted in minimal output when matching profile
 
-[workflow_kit.bar]
+[stewardkit.bar]
 # real_cases_only = false              # Omitted in minimal output when matching profile
 # no_test_figures_in_docs = true       # Omitted in minimal output when matching profile
 # require_tests_doc_parity = false     # Omitted in minimal output when matching profile
 protected_files = ["docs/intent.md"]   # Defaults dynamically to [docs.intent]
 exempt_review_files = ["docs/findings.md", "docs/nits"]  # Defaults to non-empty findings + nits_dir
 
-[workflow_kit.docs]
+[stewardkit.docs]
 intent = "docs/intent.md"              # Single .md file or relative directory
 how_it_works = "docs/how-it-works.md"  # Single .md file or relative directory
 tests = "docs/tests.md"                # Single .md file or relative directory (multi-file parity)
@@ -123,7 +123,7 @@ nits_dir = "docs/nits"                 # Categorized nits dir, or "" to disable
 timezone = "local"                     # "local" (TZ / /etc/localtime, fallback UTC) or IANA name
 clock_format = "12h"                   # "12h" | "24h"
 
-[workflow_kit.tests]
+[stewardkit.tests]
 roots = ["tests"]                      # Non-empty relative paths ("." allowed for colocated JS/TS)
 check_doc_readers = true               # Flag Python tests reading repo Markdown docs
 ignore_globs = []                      # Globs excluded from discovery & doc-reader scans
@@ -133,7 +133,7 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 
 ### Complete Key-by-Key Reference (All 32 Shared Keys)
 
-#### `[workflow_kit]` (9 keys)
+#### `[stewardkit]` (9 keys)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -143,39 +143,39 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 | `harnesses` | `list[str]` | All 10 IDs (`antigravity`, `claude`, `codex`, `copilot`, `junie`, `opencode`, `pi`, `qwen`, `deepseek`, `goose`) | Non-empty list of valid harness IDs (case-insensitive, deduplicated). | Locked to shared *(triggers `sync`)* | `harnesses = ["claude", "codex", "copilot"]` |
 | `antigravity_file` | `str` | `"AGENTS.md"` (all profiles) | Must be `"AGENTS.md"` or `"GEMINI.md"`. Enforces Antigravity's `24,000`-byte cap on the target file. | Locked to shared *(triggers `sync`)* | `antigravity_file = "GEMINI.md"` |
 | `junie_legacy_guidelines` | `bool` | `false` (all profiles) | Boolean. When `true` and `junie` is enabled, also manages `.junie/guidelines.md` alongside `AGENTS.md`. | Locked to shared *(triggers `sync`)* | `junie_legacy_guidelines = true` |
-| `copilot_apply_to` | `str` | `"**"` (all profiles) | Non-empty trimmed string written into `.github/instructions/workflow-kit.instructions.md` YAML frontmatter. | Locked to shared *(triggers `sync`)* | `copilot_apply_to = "src/**"` |
+| `copilot_apply_to` | `str` | `"**"` (all profiles) | Non-empty trimmed string written into `.github/instructions/stewardkit.instructions.md` YAML frontmatter. | Locked to shared *(triggers `sync`)* | `copilot_apply_to = "src/**"` |
 | `skills_mode` | `str` | `"global"` (all profiles) | Must be `"global"`; any other value raises `ConfigError` so user specialist skills are never copied into repos. | Locked to shared | `skills_mode = "global"` |
 | `recommended_specialist_catalog` | `str` | `"https://github.com/msitarzewski/agency-agents"` (all profiles) | String (trimmed). Set to `""` to silence the advisory `specialists` suggestion in `doctor` and rules. | **Local & User** | `recommended_specialist_catalog = ""` |
 
-#### `[workflow_kit.git]` (4 keys — locked to shared in Project Mode)
+#### `[stewardkit.git]` (4 keys — locked to shared in Project Mode)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
 | `default_branch` | `str` | `"main"` (all profiles) | Non-empty string with no whitespace. | Locked to shared (inferred from git in Global Mode) | `default_branch = "develop"` |
 | `delivery_mode` | `str` | `direct-merge` / `pull-request` / `pull-request` | Must be `"pull-request"` or `"direct-merge"`. | Locked to shared (allowed in user config for Global Mode) | `delivery_mode = "pull-request"` |
 | `merge_strategy` | `str` | `"no-ff"` (all profiles) | Must be `"no-ff"`, `"squash"`, or `"ff-only"`. | Locked to shared | `merge_strategy = "squash"` |
-| `blocked_staged_globs` | `list[str]` | `[".env", ".env.*", ".workflow-kit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]` | List of non-empty strings (may be empty `[]`). Checked by `doctor` against staged `ACMR` files (allowing `git rm`; `.env.example`/`.env.sample`/`.env.template` exempt from `.env.*`). | Locked to shared (allowed in user config for Global Mode) | `blocked_staged_globs = [".env", "*.pem"]` |
+| `blocked_staged_globs` | `list[str]` | `[".env", ".env.*", ".stewardkit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]` | List of non-empty strings (may be empty `[]`). Checked by `doctor` against staged `ACMR` files (allowing `git rm`; `.env.example`/`.env.sample`/`.env.template` exempt from `.env.*`). | Locked to shared (allowed in user config for Global Mode) | `blocked_staged_globs = [".env", "*.pem"]` |
 
-#### `[workflow_kit.hygiene]` (4 keys)
+#### `[stewardkit.hygiene]` (4 keys)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
 | `min_free_disk_gb` | `float` | `5.0` (all profiles) | Finite number `>= 0` (booleans, negative values, `NaN`, and `Inf` rejected). `0` disables the check. | **Local & User** | `min_free_disk_gb = 10.0` |
-| `disk_check_path` | `str` | `""` (all profiles — checks repo root) | String (trimmed). Shared `.workflow-kit.toml` allows contained repo-relative paths only; external host paths (`/` , `~`, Windows drives, or escapes) in shared config emit a `WARN` in `doctor` without probing—set external host paths in `.workflow-kit.local.toml` or user `config.toml`. | **Local & User** | `disk_check_path = "/tmp"` *(in local/user config)* |
+| `disk_check_path` | `str` | `""` (all profiles — checks repo root) | String (trimmed). Shared `.stewardkit.toml` allows contained repo-relative paths only; external host paths (`/`, `~`, Windows drives, or escapes) in shared config emit a `WARN` in `doctor` without probing—set external host paths in `.stewardkit.local.toml` or user `config.toml`. | **Local & User** | `disk_check_path = "/tmp"` *(in local/user config)* |
 | `max_followups_before_checkin` | `int` | `0` / `2` / `2` | Integer `>= 0` (booleans rejected). `0` disables the follow-up check-in cap. | Locked to shared (allowed in user config for Global Mode) | `max_followups_before_checkin = 2` |
 | `allow_overnight_loops` | `bool` | `false` / `false` / `false` | Boolean. When `false`, agents stop at a clean checkpoint rather than running unattended overnight. | **Local & User** | `allow_overnight_loops = false` |
 
-#### `[workflow_kit.bar]` (5 keys — locked to shared)
+#### `[stewardkit.bar]` (5 keys — locked to shared)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
 | `real_cases_only` | `bool` | `false` / `false` / `false` | Boolean. Opt-in real-instance evidence gate for domain edge cases (never cuts safety/intent guards). | Locked to shared | `real_cases_only = true` |
 | `no_test_figures_in_docs` | `bool` | `false` / `true` / `true` | Boolean. Keeps concrete test inputs, expected figures, and assertion outputs exclusively in unit tests. | Locked to shared | `no_test_figures_in_docs = true` |
-| `require_tests_doc_parity` | `bool` | `false` / `false` / `true` | Boolean. Enables 1:1 `docs.tests` parity enforcement in rules, `--scaffold-docs`, and `doctor` (direct `workflow-kit check-tests` always runs regardless). | Locked to shared | `require_tests_doc_parity = true` |
+| `require_tests_doc_parity` | `bool` | `false` / `false` / `true` | Boolean. Enables 1:1 `docs.tests` parity enforcement in rules, `--scaffold-docs`, and `doctor` (direct `stewardkit check-tests` always runs regardless). | Locked to shared | `require_tests_doc_parity = true` |
 | `protected_files` | `list[str]` | Dynamically defaults to `[docs.intent]` (`["docs/intent.md"]`) | List of contained repo-relative paths (may be empty `[]`; rejects `..`, absolute/anchored/UNC paths, and dot-only `.` / `./`). | Locked to shared | `protected_files = ["docs/intent.md", "AGENTS.md"]` |
 | `exempt_review_files` | `list[str]` | Dynamically defaults to non-empty `[docs.findings, docs.nits_dir]` (`["docs/findings.md", "docs/nits"]`) | List of contained repo-relative paths (same path rules as `protected_files`). Auto-aligns via `init` or when omitted; update manually if already listed when editing `docs.findings` or `docs.nits_dir`. | Locked to shared | `exempt_review_files = ["docs/findings.md", "docs/nits"]` |
 
-#### `[workflow_kit.docs]` (7 keys)
+#### `[stewardkit.docs]` (7 keys)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -187,7 +187,7 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 | `timezone` | `str` | `"local"` (all profiles) | `"local"` (resolves via `TZ` or `/etc/localtime` zoneinfo, falling back to `"UTC"`) or any valid IANA timezone (`ZoneInfo`). | **Local & User** | `timezone = "America/Chicago"` |
 | `clock_format` | `str` | `"12h"` (all profiles) | Must be `"12h"` or `"24h"`. | **Local & User** | `clock_format = "24h"` |
 
-#### `[workflow_kit.tests]` (3 keys — locked to shared)
+#### `[stewardkit.tests]` (3 keys — locked to shared)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
@@ -197,47 +197,47 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 
 ---
 
-## 3. Local Repo Overrides (`.workflow-kit.local.toml`)
+## 3. Local Repo Overrides (`.stewardkit.local.toml`)
 
-Place an optional, gitignored `.workflow-kit.local.toml` beside `.workflow-kit.toml` for personal or machine-specific preferences without touching shared team policy.
+Place an optional, gitignored `.stewardkit.local.toml` beside `.stewardkit.toml` for personal or machine-specific preferences without touching shared team policy.
 
 ### The 7 Allowlisted Local Keys
 
 | Table | Allowed Key | Why It Is Allowed Locally |
 | --- | --- | --- |
-| `[workflow_kit]` | `orchestration_mode` | Lets a contributor on a single-agent harness (e.g., Copilot) override `subagents` locally without weakening team policy. |
-| `[workflow_kit]` | `recommended_specialist_catalog` | Personal preference for optional specialist catalog hints. |
-| `[workflow_kit.docs]` | `timezone` | Display timestamps in your own local or preferred IANA timezone. |
-| `[workflow_kit.docs]` | `clock_format` | Choose `"12h"` or `"24h"` personally. |
-| `[workflow_kit.hygiene]` | `min_free_disk_gb` | Adjust disk guard threshold for your laptop or dev container. |
-| `[workflow_kit.hygiene]` | `disk_check_path` | Safely check an external host path (e.g., `/tmp` or `D:\work`) without putting host paths in committed repo config. |
-| `[workflow_kit.hygiene]` | `allow_overnight_loops` | Personal preference for whether long runs pause before overnight. |
+| `[stewardkit]` | `orchestration_mode` | Lets a contributor on a single-agent harness (e.g., Copilot) override `subagents` locally without weakening team policy. |
+| `[stewardkit]` | `recommended_specialist_catalog` | Personal preference for optional specialist catalog hints. |
+| `[stewardkit.docs]` | `timezone` | Display timestamps in your own local or preferred IANA timezone. |
+| `[stewardkit.docs]` | `clock_format` | Choose `"12h"` or `"24h"` personally. |
+| `[stewardkit.hygiene]` | `min_free_disk_gb` | Adjust disk guard threshold for your laptop or dev container. |
+| `[stewardkit.hygiene]` | `disk_check_path` | Safely check an external host path (e.g., `/tmp` or `D:\work`) without putting host paths in committed repo config. |
+| `[stewardkit.hygiene]` | `allow_overnight_loops` | Personal preference for whether long runs pause before overnight. |
 
-**Locked out of `.workflow-kit.local.toml` (raises `ConfigError`):**
-- Entire tables: `[workflow_kit.bar]`, `[workflow_kit.git]`, `[workflow_kit.tests]`, and user-only `[workflow_kit.projectless]`.
+**Locked out of `.stewardkit.local.toml` (raises `ConfigError`):**
+- Entire tables: `[stewardkit.bar]`, `[stewardkit.git]`, `[stewardkit.tests]`, and user-only `[stewardkit.projectless]`.
 - Individual keys: `schema_version`, `profile`, `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, `skills_mode`, `docs.intent`, `docs.how_it_works`, `docs.tests`, `docs.findings`, `docs.nits_dir`, and `hygiene.max_followups_before_checkin`.
 
 ### Git Hygiene, CI Isolation, & Global Mode Behavior
 
-- **Git ignore hygiene:** Run `workflow-kit init --update-gitignore` to idempotently add `.workflow-kit.local.toml` to `.gitignore` (or add it to `.git/info/exclude` if you cannot edit `.gitignore`). `.workflow-kit.local.toml` is also included in `DEFAULT_BLOCKED_STAGED_GLOBS`, so `workflow-kit doctor` **fails** `git_hygiene` if it is staged or tracked in git and **warns** if it exists on disk without being gitignored.
-- **CI isolation (`include_local=False`, `include_user=False`):** `workflow-kit sync`, `workflow-kit uninstall-repo`, and `workflow-kit check-tests` load shared `.workflow-kit.toml` only. Even a broken or locked `.workflow-kit.local.toml` cannot cause sync drift or break CI parity checks.
-- **Fail-closed validation:** Shared `.workflow-kit.toml` is validated completely before `.workflow-kit.local.toml` overrides are merged, so valid local overrides never mask an invalid shared config.
-- **Global Mode Layer 4:** Even in a repository without `.workflow-kit.toml`, placing an untracked `.workflow-kit.local.toml` (ignored via `.git/info/exclude`) applies Layer 4 overrides on top of user-level defaults.
+- **Git ignore hygiene:** Run `stewardkit init --update-gitignore` to idempotently add `.stewardkit.local.toml` to `.gitignore` (or add it to `.git/info/exclude` if you cannot edit `.gitignore`). `.stewardkit.local.toml` is also included in `DEFAULT_BLOCKED_STAGED_GLOBS`, so `stewardkit doctor` **fails** `git_hygiene` if it is staged or tracked in git and **warns** if it exists on disk without being gitignored.
+- **CI isolation (`include_local=False`, `include_user=False`):** `stewardkit sync`, `stewardkit uninstall-repo`, and `stewardkit check-tests` load shared `.stewardkit.toml` only. Even a broken or locked `.stewardkit.local.toml` cannot cause sync drift or break CI parity checks.
+- **Fail-closed validation:** Shared `.stewardkit.toml` is validated completely before `.stewardkit.local.toml` overrides are merged, so valid local overrides never mask an invalid shared config.
+- **Global Mode Layer 4:** Even in a repository without `.stewardkit.toml`, placing an untracked `.stewardkit.local.toml` (ignored via `.git/info/exclude`) applies Layer 4 overrides on top of user-level defaults.
 
-### Annotated `.workflow-kit.local.toml` Example
+### Annotated `.stewardkit.local.toml` Example
 
 ```toml
 # Gitignored personal/machine overrides (never commit this file).
 
-[workflow_kit]
+[stewardkit]
 orchestration_mode = "single-agent"     # Override team default on a single-agent harness
 recommended_specialist_catalog = ""     # Silence advisory catalog warnings locally
 
-[workflow_kit.docs]
+[stewardkit.docs]
 timezone = "America/Chicago"            # Override "local" with an explicit IANA zone
 clock_format = "12h"                    # "12h" or "24h"
 
-[workflow_kit.hygiene]
+[stewardkit.hygiene]
 min_free_disk_gb = 15.0                 # Stricter local disk threshold
 disk_check_path = "/tmp"                # External host path (trusted in local/user config)
 allow_overnight_loops = false
@@ -247,88 +247,88 @@ allow_overnight_loops = false
 
 ## 4. User-Level Config & Automatic Global Mode
 
-User-level config lets you set personal defaults once per machine and automatically enables **zero-footprint Global Mode** in any repository that does not have `.workflow-kit.toml` (company repos, client repos, open-source contributions, or scratch folders).
+User-level config lets you set personal defaults once per machine and automatically enables **zero-footprint Global Mode** in any repository that does not have `.stewardkit.toml` (company repos, client repos, open-source contributions, or scratch folders).
 
 ### Cross-OS File & External State Paths
 
-| Platform | User Config Path (`workflow-kit user-config path`) | External State Base (`state_mode = "external"`) |
+| Platform | User Config Path (`stewardkit user-config path`) | External State Base (`state_mode = "external"`) |
 | --- | --- | --- |
-| **macOS / Linux (default)** | `~/.config/workflow-kit/config.toml` | `~/.local/state/workflow-kit/repos/<name>-<12-hex-sha256>` |
-| **macOS / Linux (XDG)** | `$XDG_CONFIG_HOME/workflow-kit/config.toml` *(when absolute)* | `$XDG_STATE_HOME/workflow-kit/repos/<name>-<12-hex-sha256>` *(when absolute)* |
-| **Windows (default)** | `%APPDATA%\workflow-kit\config.toml` *(when truly absolute; fallback `<home>\AppData\Roaming\workflow-kit\config.toml`)* | `%LOCALAPPDATA%\workflow-kit\repos\<name>-<12-hex-sha256>` *(when truly absolute; fallback `<home>\AppData\Local\workflow-kit\repos\...`)* |
+| **macOS / Linux (default)** | `~/.config/stewardkit/config.toml` | `~/.local/state/stewardkit/repos/<name>-<12-hex-sha256>` |
+| **macOS / Linux (XDG)** | `$XDG_CONFIG_HOME/stewardkit/config.toml` *(when absolute)* | `$XDG_STATE_HOME/stewardkit/repos/<name>-<12-hex-sha256>` *(when absolute)* |
+| **Windows (default)** | `%APPDATA%\stewardkit\config.toml` *(when truly absolute; fallback `<home>\AppData\Roaming\stewardkit\config.toml`)* | `%LOCALAPPDATA%\stewardkit\repos\<name>-<12-hex-sha256>` *(when truly absolute; fallback `<home>\AppData\Local\stewardkit\repos\...`)* |
 
 - **Custom `--home` containment:** Passing `--home <dir>` ignores ambient `$XDG_CONFIG_HOME`, `$XDG_STATE_HOME`, `%APPDATA%`, and `%LOCALAPPDATA%` values pointing outside `<dir>` (including escaping or cyclic symlinks). Relative, drive-relative (`C:foo`), and root-relative (`\foo`) Windows env values always fall back safely to `<home>`.
-- **Symlink safety:** Reading `config.toml` follows valid file symlinks (supporting dotfiles repos) while rejecting broken/cyclic symlinks, directories, and broken/non-directory parent paths with `ConfigError`. Writing via `workflow-kit user-config init` **always refuses** symlinked targets even with `--force`.
+- **Symlink safety:** Reading `config.toml` follows valid file symlinks (supporting dotfiles repos) while rejecting broken/cyclic symlinks, directories, and broken/non-directory parent paths with `ConfigError`. Writing via `stewardkit user-config init` **always refuses** symlinked targets even with `--force`.
 
 ### All 14 Allowed User-Level Keys
 
-| Table | Key | Type / Default | Scope in Project Mode (`.workflow-kit.toml` exists) | Scope in Global Mode (no `.workflow-kit.toml`) |
+| Table | Key | Type / Default | Scope in Project Mode (`.stewardkit.toml` exists) | Scope in Global Mode (no `.stewardkit.toml`) |
 | --- | --- | --- | --- | --- |
-| `[workflow_kit]` | `orchestration_mode` | `str` (`profile`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit]` | `recommended_specialist_catalog` | `str` (catalog URL) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit.hygiene]` | `min_free_disk_gb` | `float` (`5.0`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit.hygiene]` | `disk_check_path` | `str` (`""`) | **Project Mode fallback** (if omitted in shared; external paths trusted) | Active Global default (external paths trusted) |
-| `[workflow_kit.hygiene]` | `allow_overnight_loops` | `bool` (`false`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit.docs]` | `timezone` | `str` (`"local"`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit.docs]` | `clock_format` | `str` (`"12h"`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
-| `[workflow_kit]` | `schema_version` | `int` (`1`) | Governs user config schema validation | Governs user config schema validation |
-| `[workflow_kit]` | `profile` | `str` (`"standard"`) | Ignored (team shared `profile` always wins) | Selects Global Mode profile defaults |
-| `[workflow_kit.git]` | `delivery_mode` | `str` (`profile`) | Ignored (team shared config wins) | Active Global delivery mode |
-| `[workflow_kit.git]` | `blocked_staged_globs` | `list[str]` (default globs) | Ignored (team shared config wins) | Enforced by `doctor` `git_hygiene` in Global git repos |
-| `[workflow_kit.hygiene]` | `max_followups_before_checkin` | `int` (`profile`) | Ignored (team shared config wins) | Active Global follow-up cap |
-| `[workflow_kit.projectless]` | `state_mode` | `"chat"` \| `"external"` (`"chat"`) | Reported in `config`, `external_state_dir = null` | `"chat"` keeps notes in chat; `"external"` computes external per-repo dir |
-| `[workflow_kit.projectless]` | `exclude_paths` | `list[str]` (`[]`) | **Never overrides Project Mode** (`.workflow-kit.toml` always wins) | Matches dirs (and descendants) into `mode = "excluded"` |
+| `[stewardkit]` | `orchestration_mode` | `str` (`profile`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit]` | `recommended_specialist_catalog` | `str` (catalog URL) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit.hygiene]` | `min_free_disk_gb` | `float` (`5.0`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit.hygiene]` | `disk_check_path` | `str` (`""`) | **Project Mode fallback** (if omitted in shared; external paths trusted) | Active Global default (external paths trusted) |
+| `[stewardkit.hygiene]` | `allow_overnight_loops` | `bool` (`false`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit.docs]` | `timezone` | `str` (`"local"`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit.docs]` | `clock_format` | `str` (`"12h"`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
+| `[stewardkit]` | `schema_version` | `int` (`1`) | Governs user config schema validation | Governs user config schema validation |
+| `[stewardkit]` | `profile` | `str` (`"standard"`) | Ignored (team shared `profile` always wins) | Selects Global Mode profile defaults |
+| `[stewardkit.git]` | `delivery_mode` | `str` (`profile`) | Ignored (team shared config wins) | Active Global delivery mode |
+| `[stewardkit.git]` | `blocked_staged_globs` | `list[str]` (default globs) | Ignored (team shared config wins) | Enforced by `doctor` `git_hygiene` in Global git repos |
+| `[stewardkit.hygiene]` | `max_followups_before_checkin` | `int` (`profile`) | Ignored (team shared config wins) | Active Global follow-up cap |
+| `[stewardkit.projectless]` | `state_mode` | `"chat"` \| `"external"` (`"chat"`) | Reported in `config`, `external_state_dir = null` | `"chat"` keeps notes in chat; `"external"` computes external per-repo dir |
+| `[stewardkit.projectless]` | `exclude_paths` | `list[str]` (`[]`) | **Never overrides Project Mode** (`.stewardkit.toml` always wins) | Matches dirs (and descendants) into `mode = "excluded"` |
 
-**Repo-only keys rejected in user config:** Placing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, `skills_mode`, `[workflow_kit.bar]`, `[workflow_kit.tests]`, `git.default_branch`, `git.merge_strategy`, or shared `docs.*` paths in user `config.toml` raises `ConfigError` on `schema_version <= 1` (and emits advisory warnings on `schema_version > 1`).
+**Repo-only keys rejected in user config:** Placing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, `skills_mode`, `[stewardkit.bar]`, `[stewardkit.tests]`, `git.default_branch`, `git.merge_strategy`, or shared `docs.*` paths in user `config.toml` raises `ConfigError` on `schema_version <= 1` (and emits advisory warnings on `schema_version > 1`).
 
-### `[workflow_kit.projectless]` Validation & Behavior
+### `[stewardkit.projectless]` Validation & Behavior
 
-- **`state_mode`:** `"chat"` (default — findings and nits stay in conversation, `external_state_dir` is `null`) or `"external"` (computes a deterministic `<state-base>/workflow-kit/repos/<sanitized-repo-name>-<12-hex-sha256>` path without creating directories on read).
+- **`state_mode`:** `"chat"` (default — findings and nits stay in conversation, `external_state_dir` is `null`) or `"external"` (computes a deterministic `<state-base>/stewardkit/repos/<sanitized-repo-name>-<12-hex-sha256>` path without creating directories on read).
 - **`exclude_paths`:** Every entry must be a truly absolute POSIX/Windows path or start with `~`, `~/`, or `~\` (expanding `~` against `--home` when supplied). Relative paths, Windows drive-relative (`C:foo`), root-relative (`\foo`), NUL bytes, and ambiguous `~user` forms raise `ConfigError`.
-- **Project Mode always wins:** If a repository contains `.workflow-kit.toml`, it always runs in `project` mode even if it lives inside an `exclude_paths` directory.
+- **Project Mode always wins:** If a repository contains `.stewardkit.toml`, it always runs in `project` mode even if it lives inside an `exclude_paths` directory.
 
 ### Annotated User `config.toml` Example
 
 ```toml
-# ~/.config/workflow-kit/config.toml (generated by `workflow-kit user-config init`)
+# ~/.config/stewardkit/config.toml (generated by `stewardkit user-config init`)
 
-[workflow_kit]
+[stewardkit]
 schema_version = 1
 profile = "standard"                   # Default profile for Global Mode repos
 orchestration_mode = "auto"            # Also acts as Project Mode fallback if omitted
 
-[workflow_kit.git]
+[stewardkit.git]
 delivery_mode = "pull-request"         # Global Mode default delivery mode
 blocked_staged_globs = [
-  ".env", ".env.*", ".workflow-kit.local.toml",
+  ".env", ".env.*", ".stewardkit.local.toml",
   "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key",
 ]
 
-[workflow_kit.hygiene]
+[stewardkit.hygiene]
 min_free_disk_gb = 10.0                # Project Mode fallback + Global Mode default
 max_followups_before_checkin = 2       # Global Mode follow-up cap
 
-[workflow_kit.docs]
+[stewardkit.docs]
 timezone = "America/Chicago"           # Project Mode fallback + Global Mode default
 clock_format = "12h"
 
-[workflow_kit.projectless]
+[stewardkit.projectless]
 state_mode = "chat"                    # "chat" or "external"
 exclude_paths = ["~/scratch", "~/tmp"] # Silence Global Mode in throwaway directories
 ```
 
 ### Concrete Mode Walkthroughs
 
-1. **Project Mode (`~/work/payments-service` has `.workflow-kit.toml`):**
+1. **Project Mode (`~/work/payments-service` has `.stewardkit.toml`):**
    - Team sets `profile = "strict"` and omits `docs.timezone`.
-   - `workflow-kit config` reports `mode = "project"`, `profile = "strict"` (`shared`), `bar.require_tests_doc_parity = true` (`profile`), and `docs.timezone = "America/Chicago"` (`user`).
+   - `stewardkit config` reports `mode = "project"`, `profile = "strict"` (`shared`), `bar.require_tests_doc_parity = true` (`profile`), and `docs.timezone = "America/Chicago"` (`user`).
    - Team gates stay intact while your personal timezone flows in cleanly.
-2. **Global Mode (`~/oss/upstream-lib` has no `.workflow-kit.toml`):**
-   - `workflow-kit config` reports `mode = "global"`, `git_repo = true`, `inferred_default_branch = "main"` (from `origin/HEAD` -> `main` -> `master`), `profile = "standard"` (`user`), and `external_state_dir = null` (or the computed path under `~/.local/state/workflow-kit/repos/...` if `state_mode = "external"`).
-   - Agents follow branch-first sweeps, respect existing repo rules, run `workflow-kit check-tests --doc-readers-only` on Python suites, and never create kit files inside `~/oss/upstream-lib`.
-3. **Excluded Mode (`~/scratch/quick-script` is under `exclude_paths = ["~/scratch"]` and has no `.workflow-kit.toml`):**
-   - `workflow-kit config` reports `mode = "excluded"`.
-   - Global workflow automation stays silent, and `workflow-kit doctor` skips `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
+2. **Global Mode (`~/oss/upstream-lib` has no `.stewardkit.toml`):**
+   - `stewardkit config` reports `mode = "global"`, `git_repo = true`, `inferred_default_branch = "main"` (from `origin/HEAD` -> `main` -> `master`), `profile = "standard"` (`user`), and `external_state_dir = null` (or the computed path under `~/.local/state/stewardkit/repos/...` if `state_mode = "external"`).
+   - Agents follow branch-first sweeps, respect existing repo rules, run `stewardkit check-tests --doc-readers-only` on Python suites, and never create kit files inside `~/oss/upstream-lib`.
+3. **Excluded Mode (`~/scratch/quick-script` is under `exclude_paths = ["~/scratch"]` and has no `.stewardkit.toml`):**
+   - `stewardkit config` reports `mode = "excluded"`.
+   - Global workflow automation stays silent, and `stewardkit doctor` skips `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
 
 ---
 
@@ -349,11 +349,11 @@ Out-of-bar notes (wording polish, style, speculative coverage edges, optional re
 
 - **Categorized files only:** Log nits in separate per-category files under `<nits_dir>/<category>.md` (for example `style.md`, `wording.md`, `coverage.md`, `refactor.md`, `dx.md`)—**never** one giant `nits.md`.
 - **Statuses & schedule:** Mark entries `Open`, `Done`, or `Wontfix`; address them strictly on the owner's schedule.
-- **Sweep exemption & disabling:** `docs.nits_dir` is included in default `bar.exempt_review_files`. Set `docs.nits_dir = ""` (or pass `--nits-dir ""` to `init`) to disable it completely. If your `.workflow-kit.toml` explicitly lists `bar.exempt_review_files` and you manually rename or disable `docs.nits_dir`, update `bar.exempt_review_files` to match.
+- **Sweep exemption & disabling:** `docs.nits_dir` is included in default `bar.exempt_review_files`. Set `docs.nits_dir = ""` (or pass `--nits-dir ""` to `init`) to disable it completely. If your `.stewardkit.toml` explicitly lists `bar.exempt_review_files` and you manually rename or disable `docs.nits_dir`, update `bar.exempt_review_files` to match.
 
 ### `bar.require_tests_doc_parity` & Directory-or-File Docs
 
-- **Opt-in enforcement:** `false` by default in `light` and `standard` (`init --scaffold-docs` omits `docs.tests` and `doctor` reports `tests_parity` `PASS` as disabled); `true` by default in `strict`. Running `workflow-kit check-tests` directly **always executes** even when `bar.require_tests_doc_parity = false`.
+- **Opt-in enforcement:** `false` by default in `light` and `standard` (`init --scaffold-docs` omits `docs.tests` and `doctor` reports `tests_parity` `PASS` as disabled); `true` by default in `strict`. Running `stewardkit check-tests` directly **always executes** even when `bar.require_tests_doc_parity = false`.
 - **Supported parsers & advisory warning:** `check-tests` statically parses **Python** (`ast.parse`: sync/async `test_*`, `Test*`, `unittest.TestCase` / `IsolatedAsyncioTestCase` subclasses, nested classes, skipping `__test__ = False`) and **JS/TS/TSX** (custom lexer: `.only`/`.skip`/`.todo`/`.concurrent`/`.fails`/`.each<T>`/`.for<T>`/`.skipIf<T>`/`.runIf<T>`, `describe`-scoped duplicate disambiguation, dynamic loop counts). When zero Python/JS tests are found alongside Go, Rust, Java, C#, Ruby, PHP, Swift, or Kotlin test files, `check-tests` and `doctor` emit an advisory `WARN` (`unsupported_lang`) recommending `bar.require_tests_doc_parity = false`.
 - **Directory-or-file docs:** `docs.intent`, `docs.how_it_works`, `docs.tests`, and `docs.findings` accept either a single `.md` file or a relative directory (e.g., `docs/tests`). For directory-configured `docs.tests`, `check-tests` recursively scans contained `.md` files (skipping `README.md` and symlinks) and detects cross-file duplicates with file paths and line numbers. Under `--scaffold-docs`, directory-configured doc paths scaffold `<dir>/README.md`.
 - **PR-only `docs.findings = ""` opt-out:** Teams tracking review state exclusively in GitHub/GitLab PRs can set `docs.findings = ""` to omit findings from default `bar.exempt_review_files` and skip scaffolding it.
@@ -362,33 +362,33 @@ Out-of-bar notes (wording polish, style, speculative coverage edges, optional re
 
 ## 6. Complete CLI Reference
 
-Both `workflow-kit` and `agent-workflow-kit` are installed as equivalent console entry points (`workflow-kit --version`). All eight subcommands support `--json`, emitting structured JSON on success and `{"ok": false, "error": "..."}` with exit code `1` on errors.
+The `stewardkit` console entry point (`stewardkit --version`) exposes eight subcommands. All eight subcommands support `--json`, emitting structured JSON on success and `{"ok": false, "error": "..."}` with exit code `1` on errors.
 
 ### Upward Repository Discovery
 
 All repo-scoped commands accept an optional `[repo]` path defaulting to `.`:
-- **`config`, `sync`, `uninstall-repo`, `check-tests`, `doctor`** walk upward from nested subdirectories to the nearest `.workflow-kit.toml`, stopping at `.git` boundaries (both `.git` directories and worktree/submodule `.git` files) so nested repos never inherit an outer repo's config. Nonexistent typo paths fail closed immediately without walking upward.
+- **`config`, `sync`, `uninstall-repo`, `check-tests`, `doctor`** walk upward from nested subdirectories to the nearest `.stewardkit.toml`, stopping at `.git` boundaries (both `.git` directories and worktree/submodule `.git` files) so nested repos never inherit an outer repo's config. Nonexistent typo paths fail closed immediately without walking upward.
 - **`init`** always targets the exact requested directory so nested packages can be initialized independently.
 
-### 1. `workflow-kit install-global`
+### 1. `stewardkit install-global`
 
 Install or cleanly remove global plugin assets, workflow skills, and optional global rules across coding harnesses.
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `--kit-root <dir>` | auto-discovered | Explicit path to an `agent-workflow-kit` root (defaults to `AGENT_WORKFLOW_KIT_ROOT`, checkout ancestors, or bundled `workflow_kit/_kit_data`). |
+| `--kit-root <dir>` | auto-discovered | Explicit path to a `stewardkit` root (defaults to `STEWARDKIT_ROOT`, checkout ancestors, or bundled `stewardkit/_kit_data`). |
 | `--home <dir>` | current home | Override user home directory (sandboxed; ignores out-of-home ambient XDG/`%APPDATA%` vars). |
 | `--harnesses <id ...>` | auto-detected | Explicit harness subset (`antigravity`, `claude`, `codex`, `copilot`, `junie`, `opencode`, `pi`, `qwen`, `deepseek`, `goose`; comma- or space-separated). Mutually exclusive with `--all`. |
 | `--all` | `false` | Install across all 10 supported harnesses even in an empty home directory. Mutually exclusive with `--harnesses`. |
 | `--mode auto\|symlink\|copy` | `auto` | `auto` uses `copy` on Windows and whenever sourcing from bundled wheel `_kit_data` (preventing dangling symlinks from ephemeral `uvx`/`pipx run` caches), and uses `symlink` with `copy` fallback for local POSIX checkouts. Explicit `--mode symlink` is honored on POSIX and errors with Developer Mode guidance if blocked on Windows. |
 | `--with-global-rules` | `false` | Upsert managed workflow blocks into supported global harness rules files (refuses symlinked files). |
-| `--uninstall` | `false` | Remove only `agent-workflow-kit` plugin/skills and strip managed blocks from global rules files (deleting empty ones; skipping symlinks; works without a local kit checkout). |
+| `--uninstall` | `false` | Remove only `stewardkit` plugin/skills and strip managed blocks from global rules files (deleting empty ones; skipping symlinks; works without a local kit checkout). |
 | `--dry-run` | `false` | Preview actions without filesystem writes. |
 | `--json` | `false` | Emit structured JSON output. |
 
-### 2. `workflow-kit init [repo]`
+### 2. `stewardkit init [repo]`
 
-Initialize `.workflow-kit.toml`, managed harness shims, optional `.gitignore` entry, and optional starter docs. Fails closed if `.workflow-kit.toml` already exists unless `--force` is passed.
+Initialize `.stewardkit.toml`, managed harness shims, optional `.gitignore` entry, and optional starter docs. Fails closed if `.stewardkit.toml` already exists unless `--force` is passed.
 
 | Flag | Default | Description |
 | --- | --- | --- |
@@ -412,35 +412,35 @@ Initialize `.workflow-kit.toml`, managed harness shims, optional `.gitignore` en
 | `--nits-dir <dir>` | `docs/nits` | Categorized nits directory (`""` disables). |
 | `--test-roots <dir ...>` | `tests` | Repo-relative test roots (comma- or space-separated; `"."` allowed). |
 | `--scaffold-docs` | `false` | Create missing starter docs without overwriting existing ones (`light`: intent + how-it-works; `standard`/`strict`: adds findings + nits README when enabled; adds tests doc only when parity is enabled). |
-| `--update-gitignore` | `false` | Idempotently append `.workflow-kit.local.toml` to `.gitignore` (preserves `CRLF` and POSIX mode; blocks symlinks). |
+| `--update-gitignore` | `false` | Idempotently append `.stewardkit.local.toml` to `.gitignore` (preserves `CRLF` and POSIX mode; blocks symlinks). |
 | `--full` | `false` | Materialize all 7 profile-governed keys explicitly instead of minimal TOML. |
-| `--force` | `false` | Overwrite an existing `.workflow-kit.toml`. |
+| `--force` | `false` | Overwrite an existing `.stewardkit.toml`. |
 | `--dry-run` | `false` | Preview actions without writing. |
 | `--json` | `false` | Emit structured JSON output. |
 
-### 3. `workflow-kit config [repo]`
+### 3. `stewardkit config [repo]`
 
 Inspect effective operating mode (`project` / `global` / `excluded`), git context, projectless state (including `external_state_dir`), resolved timezone, active user/local overrides, schema warnings, and per-key provenance.
 
 | Flag | Default | Description |
 | --- | --- | --- |
-| `repo` | `.` | Target directory (walks upward to nearest `.workflow-kit.toml`). |
+| `repo` | `.` | Target directory (walks upward to nearest `.stewardkit.toml`). |
 | `--home <dir>` | current home | Override user home directory for user-config/state resolution. |
 | `--json` | `false` | Emit structured JSON payload. |
 
-### 4. `workflow-kit user-config {init, path, show}`
+### 4. `stewardkit user-config {init, path, show}`
 
-Manage cross-OS user-level defaults (`~/.config/workflow-kit/config.toml`).
+Manage cross-OS user-level defaults (`~/.config/stewardkit/config.toml`).
 
-- **`workflow-kit user-config init`**:
+- **`stewardkit user-config init`**:
   - Flags: `--profile light|standard|strict` (default `standard`), `--orchestration-mode auto|subagents|single-agent`, `--delivery-mode pull-request|direct-merge`, `--timezone local|<IANA>` (default `local`), `--clock-format 12h|24h` (default `12h`), `--min-free-disk-gb <float>` (default `5.0`), `--state-mode chat|external` (default `chat`), `--exclude-path <path>` (repeatable), `--home <dir>`, `--force`, `--json`.
   - Fails closed if `config.toml` already exists (unless `--force`) and always refuses symlinked targets.
-- **`workflow-kit user-config path`**: Flags `--home <dir>`, `--json`. Prints the resolved config path (and `exists` in JSON).
-- **`workflow-kit user-config show`**: Flags `--home <dir>`, `--json`. Validates and displays current user-level settings and any forward-compat warnings.
+- **`stewardkit user-config path`**: Flags `--home <dir>`, `--json`. Prints the resolved config path (and `exists` in JSON).
+- **`stewardkit user-config show`**: Flags `--home <dir>`, `--json`. Validates and displays current user-level settings and any forward-compat warnings.
 
-### 5. `workflow-kit sync [repo]`
+### 5. `stewardkit sync [repo]`
 
-Idempotently update managed workflow blocks and Copilot `applyTo:` frontmatter from shared `.workflow-kit.toml` (`include_local=False`, `include_user=False`).
+Idempotently update managed workflow blocks and Copilot `applyTo:` frontmatter from shared `.stewardkit.toml` (`include_local=False`, `include_user=False`).
 
 | Flag | Default | Description |
 | --- | --- | --- |
@@ -449,18 +449,18 @@ Idempotently update managed workflow blocks and Copilot `applyTo:` frontmatter f
 | `--dry-run` | `false` | Preview planned actions without writing. |
 | `--json` | `false` | Emit structured JSON output. |
 
-### 6. `workflow-kit uninstall-repo [repo]`
+### 6. `stewardkit uninstall-repo [repo]`
 
 Cleanly strip managed blocks from repository harness files while preserving surrounding user content, `CRLF`/`LF` line endings, and POSIX modes; deletes kit-only files (including frontmatter-only Copilot scoped instructions files).
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `repo` | `.` | Target directory (walks upward). |
-| `--remove-config` | `false` | Also delete `.workflow-kit.toml`. |
+| `--remove-config` | `false` | Also delete `.stewardkit.toml`. |
 | `--dry-run` | `false` | Preview planned actions without writing. |
 | `--json` | `false` | Emit structured JSON output. |
 
-### 7. `workflow-kit check-tests [repo]`
+### 7. `stewardkit check-tests [repo]`
 
 Run static Python and JS/TS/TSX test-doc parity and Python doc-reader checks (isolated from user and local configs). Always runs when invoked directly, even when `bar.require_tests_doc_parity = false`.
 
@@ -471,17 +471,17 @@ Run static Python and JS/TS/TSX test-doc parity and Python doc-reader checks (is
 | `--test-roots <dir ...>` | config or `tests` | Override repo-relative test roots (comma- or space-separated). |
 | `--ignore-globs <glob ...>` | config or `[]` | Override excluded glob patterns (comma- or space-separated). |
 | `--no-doc-reader-check` | `false` | Skip scanning Python tests for repo Markdown doc reads. Mutually exclusive with `--doc-readers-only`. |
-| `--doc-readers-only` | `false` | Run only the Python doc-reader scan without requiring `.workflow-kit.toml` or `docs/tests.md` (ideal for Global Mode). Mutually exclusive with `--no-doc-reader-check`. |
+| `--doc-readers-only` | `false` | Run only the Python doc-reader scan without requiring `.stewardkit.toml` or `docs/tests.md` (ideal for Global Mode). Mutually exclusive with `--no-doc-reader-check`. |
 | `--json` | `false` | Emit structured JSON output. |
 
-### 8. `workflow-kit doctor [repo]`
+### 8. `stewardkit doctor [repo]`
 
 Run full environment, manifest, install, config, sync, git hygiene, and test-parity diagnostics.
 
 | Flag | Default | Description |
 | --- | --- | --- |
 | `repo` | `.` | Target directory (walks upward). |
-| `--kit-root <dir>` | auto-discovered | Explicit workflow-kit root directory. |
+| `--kit-root <dir>` | auto-discovered | Explicit `stewardkit` root directory. |
 | `--home <dir>` | current home | Override user home directory. |
 | `--min-free-disk-gb <float>` (`--min-free-gb`) | config (`5.0`) | Override `hygiene.min_free_disk_gb` threshold (`0` disables). |
 | `--json` | `false` | Emit structured JSON output. |
@@ -496,13 +496,13 @@ Run full environment, manifest, install, config, sync, git hygiene, and test-par
 | # | Check | Status Semantics |
 | --- | --- | --- |
 | 1 | `python_version` | `PASS` on Python `>= 3.11`; `FAIL` below `3.11`. |
-| 2 | `disk_space` | `PASS` when disabled (`0`) or free space meets threshold; `WARN` when shared `.workflow-kit.toml` specifies an external host `disk_check_path` (trusted only from `.workflow-kit.local.toml` or user `config.toml`); `FAIL` when below threshold, invalid override, missing path, or `OSError`. |
+| 2 | `disk_space` | `PASS` when disabled (`0`) or free space meets threshold; `WARN` when shared `.stewardkit.toml` specifies an external host `disk_check_path` (trusted only from `.stewardkit.local.toml` or user `config.toml`); `FAIL` when below threshold, invalid override, missing path, or `OSError`. |
 | 3 | `kit_manifests` | Validates `plugin.json`, `.claude-plugin/plugin.json`, `rules/AGENTS.md` (no frontmatter, `<= 24,000` bytes), and all `skills/*/SKILL.md` (`WARN` if kit root not found; `FAIL` on schema/UTF-8/read errors). |
 | 4 | `global_install` | Checks per-root completeness across all 10 harnesses (`PASS` when complete with zero broken symlinks; `WARN` when uninstalled or partial; `FAIL` on broken symlinks). |
 | 5 | `specialists` | Advisory check for user-level specialist skills (`PASS` when found or `recommended_specialist_catalog = ""`; `WARN` with catalog URL when none found; never `FAIL`). |
 | 6 | `user_config` | Validates user-level `config.toml` (`PASS` when absent or valid with mode shown; `FAIL` on malformed TOML, repo-only/unknown keys, invalid values, directories, or broken/cyclic symlinks). |
-| 7 | `local_config` | Validates `.workflow-kit.local.toml` independently (`PASS` listing active or inactive-valid overrides, or none; `FAIL` on locked keys/tables, unknown keys, invalid values, malformed TOML, or bad symlinks). |
-| * | `schema_version` *(conditional)* | Emitted only as an advisory `WARN` when `.workflow-kit.toml` or user `config.toml` declares `schema_version > 1` with ignored future keys/tables. |
+| 7 | `local_config` | Validates `.stewardkit.local.toml` independently (`PASS` listing active or inactive-valid overrides, or none; `FAIL` on locked keys/tables, unknown keys, invalid values, malformed TOML, or bad symlinks). |
+| * | `schema_version` *(conditional)* | Emitted only as an advisory `WARN` when `.stewardkit.toml` or user `config.toml` declares `schema_version > 1` with ignored future keys/tables. |
 | 8 | `repo_sync` | `PASS` (`skipped`) in `global` and `excluded` modes; in `project` mode runs `sync_repo(..., check=True)` on shared config (`FAIL` on config error, drift, marker error, symlink, non-UTF-8, or `24,000`-byte cap). |
-| 9 | `git_hygiene` | `PASS` (`skipped`) in `excluded` mode and on non-git folders in `global` mode (`WARN` on non-git in `project` mode). `FAIL` if a `blocked_staged_globs` file is staged (`ACMR`) or `.workflow-kit.local.toml` is tracked in git; `WARN` if an existing `.workflow-kit.local.toml` is unignored or the working tree is dirty on `git.default_branch`. |
+| 9 | `git_hygiene` | `PASS` (`skipped`) in `excluded` mode and on non-git folders in `global` mode (`WARN` on non-git in `project` mode). `FAIL` if a `blocked_staged_globs` file is staged (`ACMR`) or `.stewardkit.local.toml` is tracked in git; `WARN` if an existing `.stewardkit.local.toml` is unignored or the working tree is dirty on `git.default_branch`. |
 | 10 | `tests_parity` | `PASS` (`skipped`) in `global`/`excluded` modes or when `bar.require_tests_doc_parity = false`. When enabled in `project` mode: `PASS` on 1:1 parity, `WARN` when tests doc is missing or `unsupported_lang` detected, `FAIL` on symlinks, parity gaps, parse errors, or doc-reader violations. |

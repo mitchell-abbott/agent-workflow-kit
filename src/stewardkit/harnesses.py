@@ -8,14 +8,14 @@ import os
 from pathlib import Path
 import sys
 
-from workflow_kit.config import (
+from stewardkit.config import (
     WorkflowConfig,
     _is_contained_in_home,
     _is_truly_absolute_env_path,
     resolve_path_strict_cycles,
 )
 
-KIT_PLUGIN_NAME: str = "agent-workflow-kit"
+KIT_PLUGIN_NAME: str = "stewardkit"
 
 ANTIGRAVITY_PLUGIN_ALLOWED_KEYS: frozenset[str] = frozenset(
     {
@@ -65,7 +65,7 @@ HARNESS_SPECS: dict[str, HarnessSpec] = {
         id="antigravity",
         display_name="Antigravity",
         global_kind="plugin",
-        global_dir_rel=".gemini/config/plugins/agent-workflow-kit",
+        global_dir_rel=".gemini/config/plugins/stewardkit",
         global_alt_dir_rel=None,
         global_rules_rel=None,
         max_rule_bytes=ANTIGRAVITY_MAX_RULE_BYTES,
@@ -257,7 +257,7 @@ def _harness_root_dirs(
 ) -> tuple[Path, ...]:
     """Return the root config directory (or directories) indicating `spec` is installed."""
     if spec.id == "antigravity":
-        # global_dir is `<home>/.gemini/config/plugins/agent-workflow-kit`
+        # global_dir is `<home>/.gemini/config/plugins/stewardkit`
         return (paths.global_dir.parents[2],)
     if spec.id == "pi":
         # global_dir is `<home>/.pi/agent/skills`
@@ -333,7 +333,7 @@ def repo_targets(cfg: WorkflowConfig) -> list[RepoTarget]:
         elif harness == "copilot":
             _register(".github/copilot-instructions.md", "rules", "copilot")
             _register(
-                ".github/instructions/workflow-kit.instructions.md",
+                ".github/instructions/stewardkit.instructions.md",
                 "copilot_instructions",
                 "copilot",
             )

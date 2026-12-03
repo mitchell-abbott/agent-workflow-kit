@@ -1,5 +1,5 @@
 ---
-name: workflow-orchestrate
+name: steward-orchestrate
 description: >-
   Guides adaptive orchestration (subagents or phased single-agent fallback),
   profile pacing, canonical unmanaged repo rules, branch-first setup, coherence
@@ -11,10 +11,10 @@ description: >-
 
 ## When to use
 
-Use whenever planning, delegating, or coordinating work in a repo. Read `.workflow-kit.toml` (plus valid user-level and gitignored `.workflow-kit.local.toml` overrides; see `workflow-init` for the 4-layer precedence, profile table, and 7-key allowlist).
-- **Automatic Global Mode (no `.workflow-kit.toml`):** Run zero-footprint (never create kit files inside the repo), respect existing repo rules/conventions first, skip git steps in non-git scratch folders, and stay silent when `workflow-kit config` reports `mode = "excluded"`.
+Use whenever planning, delegating, or coordinating work in a repo. Read `.stewardkit.toml` (plus valid user-level and gitignored `.stewardkit.local.toml` overrides; see `steward-init` for the 4-layer precedence, profile table, and 7-key allowlist).
+- **Automatic Global Mode (no `.stewardkit.toml`):** Run zero-footprint (never create kit files inside the repo), respect existing repo rules/conventions first, skip git steps in non-git scratch folders, and stay silent when `stewardkit config` reports `mode = "excluded"`.
 
-Related skills: `workflow-init` (onboarding & profiles), `workflow-intent-bar` (intent, The Bar, nits, locks), `workflow-sweep` (pre-delivery sweep).
+Related skills: `steward-init` (onboarding & profiles), `steward-intent-bar` (intent, The Bar, nits, locks), `steward-sweep` (pre-delivery sweep).
 
 ## Procedure
 
@@ -24,7 +24,7 @@ Check effective `profile` and `orchestration_mode` (`auto` | `subagents` | `sing
 
 - **Profile pacing:** `light` (fast solo: `auto`, `direct-merge`, minimal docs, streamlined review); `standard` (balanced team: `auto`, `pull-request`, opt-in parity, follow-up cap `2`); `strict` (maximum rigor: `subagents`, `pull-request`, parity required, follow-up cap `2`).
 - **`auto` (default):** use **Subagent Delegation** when subagent tools exist; otherwise run **Phased Single-Agent Fallback** — never fabricate delegation.
-- **`subagents`:** require specialist delegation; if the harness lacks subagent tools, ask the owner to switch harnesses or set `orchestration_mode = "auto"`/`"single-agent"` in `.workflow-kit.local.toml`.
+- **`subagents`:** require specialist delegation; if the harness lacks subagent tools, ask the owner to switch harnesses or set `orchestration_mode = "auto"`/`"single-agent"` in `.stewardkit.local.toml`.
 - **`single-agent`:** execute phases sequentially in one session.
 
 #### Subagent Delegation (when active)
@@ -34,11 +34,11 @@ Check effective `profile` and `orchestration_mode` (`auto` | `subagents` | `sing
 
 #### Phased Single-Agent Fallback (`single-agent`, or `auto` without subagents)
 
-- **Never fabricate delegation.** Switch hats explicitly per phase: (1) Architect coherence check → (2) Implementer/Test edits → (3) Technical Writer doc updates → (4) Checkpoint commit + isolated read-only Reviewer pass (`workflow-sweep`) + separate Triage pass → (5) Git delivery & cleanup.
+- **Never fabricate delegation.** Switch hats explicitly per phase: (1) Architect coherence check → (2) Implementer/Test edits → (3) Technical Writer doc updates → (4) Checkpoint commit + isolated read-only Reviewer pass (`steward-sweep`) + separate Triage pass → (5) Git delivery & cleanup.
 
 ### 2. Canonical Unmanaged Repo Rules
 
-Prevent multi-harness drift by recording project-specific rules (outside `<!-- workflow-kit:start/end -->`) in **one canonical file** — `AGENTS.md` (or `GEMINI.md` if Antigravity-only) — and pointing secondary harness files (`CLAUDE.md`, Copilot instructions, `.junie/guidelines.md`) to it instead of duplicating rules.
+Prevent multi-harness drift by recording project-specific rules (outside `<!-- stewardkit:start/end -->`) in **one canonical file** — `AGENTS.md` (or `GEMINI.md` if Antigravity-only) — and pointing secondary harness files (`CLAUDE.md`, Copilot instructions, `.junie/guidelines.md`) to it instead of duplicating rules.
 
 ### 3. Branch-First Workflow & Coherence Checks
 
@@ -50,7 +50,7 @@ Prevent multi-harness drift by recording project-specific rules (outside `<!-- w
 
 - **Active monitoring:** stop scope creep, reviewer edits during freeze, forbidden actions (deploying, force-pushing, staging `git.blocked_staged_globs`, runaway tests), and low disk space immediately; escalate stalls right away.
 - **Anti-loop guardrails:** honor `hygiene.allow_overnight_loops` (`false` = stop at a clean checkpoint); pause to check in if findings repeat, fail to converge, or exceed `hygiene.max_followups_before_checkin` (`> 0`) new follow-ups; respect `bar.protected_files` and safety guards.
-- **Disk, secret, & scratchpad hygiene:** check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`) before every review/fix round; pass `--basetemp <session-scratchpad>/<subagent-temp>` and delete temp repo copies/`--basetemp` dirs before reporting; never force-push; verify `git diff --cached --name-only` blocks `git.blocked_staged_globs` (including `.workflow-kit.local.toml`).
+- **Disk, secret, & scratchpad hygiene:** check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`) before every review/fix round; pass `--basetemp <session-scratchpad>/<subagent-temp>` and delete temp repo copies/`--basetemp` dirs before reporting; never force-push; verify `git diff --cached --name-only` blocks `git.blocked_staged_globs` (including `.stewardkit.local.toml`).
 
 ## Pitfalls
 

@@ -1,5 +1,5 @@
 ---
-name: workflow-intent-bar
+name: steward-intent-bar
 description: >-
   Defines owner intent authority, The Bar for valid findings, categorized nits
   under docs.nits_dir, optional bar.real_cases_only gate, test/doc parity
@@ -11,10 +11,10 @@ description: >-
 
 ## When to use
 
-Use during planning, implementation, review sweeps, triage, and doc/test updates to separate valid findings from non-blocking nits and keep docs aligned with app behavior. Read `.workflow-kit.toml` first — `bar`, `docs` paths, and `tests` are locked to shared config (never overridden locally).
-- **Automatic Global Mode (no `.workflow-kit.toml`):** Treat the user's request/ticket plus existing repo README/docs as intent, skip `docs/tests.md` parity, run `workflow-kit check-tests --doc-readers-only` when checking Python test suites, and record nits in chat or the external per-repo state dir rather than inside the repo.
+Use during planning, implementation, review sweeps, triage, and doc/test updates to separate valid findings from non-blocking nits and keep docs aligned with app behavior. Read `.stewardkit.toml` first — `bar`, `docs` paths, and `tests` are locked to shared config (never overridden locally).
+- **Automatic Global Mode (no `.stewardkit.toml`):** Treat the user's request/ticket plus existing repo README/docs as intent, skip `docs/tests.md` parity, run `stewardkit check-tests --doc-readers-only` when checking Python test suites, and record nits in chat or the external per-repo state dir rather than inside the repo.
 
-Related skills: `workflow-init` (profiles & config), `workflow-orchestrate` (orchestration & hygiene), `workflow-sweep` (sweep execution).
+Related skills: `steward-init` (profiles & config), `steward-orchestrate` (orchestration & hygiene), `steward-sweep` (sweep execution).
 
 ## Procedure
 
@@ -55,7 +55,7 @@ When `bar.real_cases_only = true`:
 
 - **Pin invariants in unit tests**, never Markdown checklists; never hand-validate outputs by eyeballing logs.
 - **Zero test figures in docs (`bar.no_test_figures_in_docs = true`):** keep concrete test inputs, expected counts/amounts, and computed comparisons out of `.md` files (app config defaults are not test figures).
-- **Opt-in 1:1 `docs.tests` parity (`bar.require_tests_doc_parity`):** `workflow-kit check-tests` parses Python (`Test*`, `unittest.TestCase`, nested classes) and JS/TS/TSX (modern modifiers, `describe`-scoped duplicates), always runs when invoked directly, and warns (`unsupported_lang`) on non-Python/JS repos. When enabled, group `docs.tests` by behavioral category + `### <relative/path>` and update it in the same change.
+- **Opt-in 1:1 `docs.tests` parity (`bar.require_tests_doc_parity`):** `stewardkit check-tests` parses Python (`Test*`, `unittest.TestCase`, nested classes) and JS/TS/TSX (modern modifiers, `describe`-scoped duplicates), always runs when invoked directly, and warns (`unsupported_lang`) on non-Python/JS repos. When enabled, group `docs.tests` by behavioral category + `### <relative/path>` and update it in the same change.
 - **`docs.findings`:** keep overview tables current using `docs.timezone` (`local` = local TZ, fallback `UTC`) and `docs.clock_format`, edited by a Technical Writer outside review freezes. Preserve rejected items marked **`Dropped`** with reasons; edits touching only `bar.exempt_review_files` never re-trigger sweeps.
 
 ## Pitfalls
@@ -69,5 +69,5 @@ When `bar.real_cases_only = true`:
 
 1. Every kept finding maps to one of the 7 Bar items (with entity/dates/source in `docs.tests` or test docstring/comment when `bar.real_cases_only = true`).
 2. `docs.intent` changes are propagated to `README.md`, `docs.how_it_works`, and comments in the same turn.
-3. When `bar.require_tests_doc_parity = true`, `workflow-kit check-tests` reports `missing=0`, `extra=0`, `wrong_section=0`, `duplicates=0`, `doc_readers=0`, with categorized headings and zero leaked test figures.
+3. When `bar.require_tests_doc_parity = true`, `stewardkit check-tests` reports `missing=0`, `extra=0`, `wrong_section=0`, `duplicates=0`, `doc_readers=0`, with categorized headings and zero leaked test figures.
 4. `docs.findings` uses configured timezone/clock format, keeps `Dropped` items with reasons, and nits live only under `<nits_dir>/<category>.md`.

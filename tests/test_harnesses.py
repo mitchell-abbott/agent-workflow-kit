@@ -1,4 +1,4 @@
-"""Unit tests for `.workflow-kit.toml` config validation, harness targets, and rule templates."""
+"""Unit tests for `.stewardkit.toml` config validation, harness targets, and rule templates."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import stat
 import subprocess
 import pytest
 
-from workflow_kit.config import (
+from stewardkit.config import (
     CONFIG_FILENAME,
     CURRENT_SCHEMA_VERSION,
     DEFAULT_BLOCKED_STAGED_GLOBS,
@@ -53,22 +53,22 @@ from workflow_kit.config import (
     write_config,
     write_user_config,
 )
-from workflow_kit.doctor import _check_disk_space
-from workflow_kit.harnesses import (
+from stewardkit.doctor import _check_disk_space
+from stewardkit.harnesses import (
     ANTIGRAVITY_MAX_RULE_BYTES,
     HARNESS_SPECS,
     detect_installed_harnesses,
     repo_targets,
     resolve_harness_paths,
 )
-from workflow_kit.markers import upsert_managed_block
-from workflow_kit.templates import (
+from stewardkit.markers import upsert_managed_block
+from stewardkit.templates import (
     render_findings_scaffold,
     render_rules_block,
     render_tests_scaffold,
     scaffold_nits_readme,
 )
-from workflow_kit.test_parity import check_tests_parity
+from stewardkit.test_parity import check_tests_parity
 
 
 def test_default_config_loads_and_round_trips_toml(tmp_path: Path) -> None:
@@ -139,32 +139,32 @@ def test_default_config_loads_and_round_trips_toml(tmp_path: Path) -> None:
     [
         "not = [valid toml",
         "unknown_root = true\n",
-        "[workflow_kit]\nunknown_key = true\n",
-        '[workflow_kit]\nprofile = "ultra"\n',
-        '[workflow_kit]\norchestration_mode = "swarm"\n',
-        '[workflow_kit]\nharnesses = ["antigravity", "unknown_agent"]\n',
-        "[workflow_kit]\nharnesses = []\n",
-        '[workflow_kit]\nantigravity_file = "CLAUDE.md"\n',
-        '[workflow_kit]\ncopilot_apply_to = "   "\n',
-        '[workflow_kit]\nskills_mode = "repo"\n',
-        "[workflow_kit]\nrecommended_specialist_catalog = 123\n",
-        '[workflow_kit.git]\ndefault_branch = "bad branch"\n',
-        '[workflow_kit.git]\ndelivery_mode = "force-push"\n',
-        '[workflow_kit.git]\nmerge_strategy = "rebase"\n',
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = -1.0\n",
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = true\n",
-        "[workflow_kit.hygiene]\nmax_followups_before_checkin = -2\n",
-        "[workflow_kit.hygiene]\nmax_followups_before_checkin = false\n",
-        '[workflow_kit.bar]\nreal_cases_only = "yes"\n',
-        '[workflow_kit.bar]\nprotected_files = ["../escape.md"]\n',
-        '[workflow_kit.docs]\nintent = "../escape.md"\n',
-        '[workflow_kit.docs]\nnits_dir = "../escape-nits"\n',
-        '[workflow_kit.docs]\nnits_dir = "/abs/nits"\n',
-        "[workflow_kit.docs]\nnits_dir = 123\n",
-        '[workflow_kit.docs]\ntimezone = "Mars/Olympus"\n',
-        '[workflow_kit.docs]\nclock_format = "16h"\n',
-        "[workflow_kit.tests]\nroots = []\n",
-        '[workflow_kit.tests]\ncheck_doc_readers = "yes"\n',
+        "[stewardkit]\nunknown_key = true\n",
+        '[stewardkit]\nprofile = "ultra"\n',
+        '[stewardkit]\norchestration_mode = "swarm"\n',
+        '[stewardkit]\nharnesses = ["antigravity", "unknown_agent"]\n',
+        "[stewardkit]\nharnesses = []\n",
+        '[stewardkit]\nantigravity_file = "CLAUDE.md"\n',
+        '[stewardkit]\ncopilot_apply_to = "   "\n',
+        '[stewardkit]\nskills_mode = "repo"\n',
+        "[stewardkit]\nrecommended_specialist_catalog = 123\n",
+        '[stewardkit.git]\ndefault_branch = "bad branch"\n',
+        '[stewardkit.git]\ndelivery_mode = "force-push"\n',
+        '[stewardkit.git]\nmerge_strategy = "rebase"\n',
+        "[stewardkit.hygiene]\nmin_free_disk_gb = -1.0\n",
+        "[stewardkit.hygiene]\nmin_free_disk_gb = true\n",
+        "[stewardkit.hygiene]\nmax_followups_before_checkin = -2\n",
+        "[stewardkit.hygiene]\nmax_followups_before_checkin = false\n",
+        '[stewardkit.bar]\nreal_cases_only = "yes"\n',
+        '[stewardkit.bar]\nprotected_files = ["../escape.md"]\n',
+        '[stewardkit.docs]\nintent = "../escape.md"\n',
+        '[stewardkit.docs]\nnits_dir = "../escape-nits"\n',
+        '[stewardkit.docs]\nnits_dir = "/abs/nits"\n',
+        "[stewardkit.docs]\nnits_dir = 123\n",
+        '[stewardkit.docs]\ntimezone = "Mars/Olympus"\n',
+        '[stewardkit.docs]\nclock_format = "16h"\n',
+        "[stewardkit.tests]\nroots = []\n",
+        '[stewardkit.tests]\ncheck_doc_readers = "yes"\n',
     ],
 )
 def test_config_rejects_invalid_toml_unknown_keys_bad_harness_and_non_global_skills_mode(
@@ -184,7 +184,7 @@ def test_repo_targets_default_deduplicates_agents_md_and_omits_legacy_junie() ->
         "AGENTS.md",
         "CLAUDE.md",
         ".github/copilot-instructions.md",
-        ".github/instructions/workflow-kit.instructions.md",
+        ".github/instructions/stewardkit.instructions.md",
     ]
     agents = targets[0]
     assert agents.harnesses == (
@@ -247,9 +247,9 @@ def test_rendered_rules_block_stays_compact_and_points_generically_to_config() -
     assert len(upsert_managed_block(None, base_block).encode("utf-8")) < 4000
     assert len(base_block.encode("utf-8")) < ANTIGRAVITY_MAX_RULE_BYTES
     assert "Specialists Do the Work" in base_block
-    assert "workflow-init" in base_block
-    assert "workflow-kit check-tests" in base_block
-    assert ".workflow-kit.toml" in base_block
+    assert "steward-init" in base_block
+    assert "stewardkit check-tests" in base_block
+    assert ".stewardkit.toml" in base_block
 
     # Every configurable setting across all sections is referenced generically by key
     for key_ref in (
@@ -349,9 +349,9 @@ def test_rendered_rules_block_stays_compact_and_points_generically_to_config() -
     assert render_tests_scaffold(custom_cfg) == render_tests_scaffold(base_cfg)
     assert render_findings_scaffold(custom_cfg) == render_findings_scaffold(base_cfg)
     assert scaffold_nits_readme(custom_cfg) == scaffold_nits_readme(base_cfg)
-    assert "[workflow_kit.tests].roots" in render_tests_scaffold(custom_cfg)
-    assert "[workflow_kit.git].default_branch" in render_findings_scaffold(custom_cfg)
-    assert "[workflow_kit.docs].nits_dir" in scaffold_nits_readme(custom_cfg)
+    assert "[stewardkit.tests].roots" in render_tests_scaffold(custom_cfg)
+    assert "[stewardkit.git].default_branch" in render_findings_scaffold(custom_cfg)
+    assert "[stewardkit.docs].nits_dir" in scaffold_nits_readme(custom_cfg)
 
 
 def test_config_round_trips_non_bmp_unicode_and_del_character_through_toml(tmp_path: Path) -> None:
@@ -470,7 +470,7 @@ def test_nits_dir_config_validation_exempt_default_and_rules_block_budget(tmp_pa
     disabled_dir = tmp_path / "omitted_disabled"
     disabled_dir.mkdir()
     (disabled_dir / CONFIG_FILENAME).write_text(
-        '[workflow_kit]\n[workflow_kit.docs]\nnits_dir = ""\n',
+        '[stewardkit]\n[stewardkit.docs]\nnits_dir = ""\n',
         encoding="utf-8",
     )
     loaded_disabled = load_config(disabled_dir)
@@ -480,7 +480,7 @@ def test_nits_dir_config_validation_exempt_default_and_rules_block_budget(tmp_pa
     custom_dir = tmp_path / "omitted_custom"
     custom_dir.mkdir()
     (custom_dir / CONFIG_FILENAME).write_text(
-        '[workflow_kit]\n[workflow_kit.docs]\nfindings = "docs/log.md"\nnits_dir = "./docs/polish/"\n',
+        '[stewardkit]\n[stewardkit.docs]\nfindings = "docs/log.md"\nnits_dir = "./docs/polish/"\n',
         encoding="utf-8",
     )
     loaded_custom = load_config(custom_dir)
@@ -552,23 +552,23 @@ def test_workflow_profiles_apply_defaults_and_honor_explicit_toml_overrides(
     for name, expected in (("light", light_cfg), ("standard", std_cfg), ("strict", strict_cfg)):
         repo = tmp_path / f"prof_{name}"
         repo.mkdir()
-        (repo / CONFIG_FILENAME).write_text(f'[workflow_kit]\nprofile = "{name}"\n', encoding="utf-8")
+        (repo / CONFIG_FILENAME).write_text(f'[stewardkit]\nprofile = "{name}"\n', encoding="utf-8")
         assert load_config(repo) == expected
 
-    # Explicit keys in .workflow-kit.toml always override profile defaults
+    # Explicit keys in .stewardkit.toml always override profile defaults
     override_repo = tmp_path / "strict_override"
     override_repo.mkdir()
     (override_repo / CONFIG_FILENAME).write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'profile = "strict"\n'
         'orchestration_mode = "auto"\n'
-        "[workflow_kit.git]\n"
+        "[stewardkit.git]\n"
         'delivery_mode = "direct-merge"\n'
-        "[workflow_kit.bar]\n"
+        "[stewardkit.bar]\n"
         "require_tests_doc_parity = false\n"
         "no_test_figures_in_docs = false\n"
         "real_cases_only = true\n"
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "max_followups_before_checkin = 5\n"
         "allow_overnight_loops = true\n",
         encoding="utf-8",
@@ -597,13 +597,13 @@ def test_local_config_overrides_allowlist_precedence_and_include_local_flag(
 
     # All 7 allowlisted personal/machine keys override shared config
     local_file.write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'orchestration_mode = "single-agent"\n'
         'recommended_specialist_catalog = ""\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "America/Chicago"\n'
         'clock_format = "24h"\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 12.0\n"
         'disk_check_path = "/tmp"\n'
         "allow_overnight_loops = true\n",
@@ -629,7 +629,7 @@ def test_local_config_overrides_allowlist_precedence_and_include_local_flag(
     ]
     assert "local_overrides" not in dump_config(merged)
 
-    # include_local=False ignores .workflow-kit.local.toml completely
+    # include_local=False ignores .stewardkit.local.toml completely
     shared_only = load_config(tmp_path, include_local=False)
     assert shared_only.orchestration_mode == "subagents"
     assert shared_only.docs.timezone == "local"
@@ -638,10 +638,10 @@ def test_local_config_overrides_allowlist_precedence_and_include_local_flag(
 
     # Invalid values for allowlisted keys raise ConfigError
     for bad_local in (
-        '[workflow_kit]\norchestration_mode = "bad"\n',
-        '[workflow_kit.docs]\ntimezone = "Mars/Olympus"\n',
-        '[workflow_kit.docs]\nclock_format = "99h"\n',
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = -1.0\n",
+        '[stewardkit]\norchestration_mode = "bad"\n',
+        '[stewardkit.docs]\ntimezone = "Mars/Olympus"\n',
+        '[stewardkit.docs]\nclock_format = "99h"\n',
+        "[stewardkit.hygiene]\nmin_free_disk_gb = -1.0\n",
     ):
         local_file.write_text(bad_local, encoding="utf-8")
         with pytest.raises(ConfigError):
@@ -655,26 +655,26 @@ def test_local_config_rejects_every_locked_key_table_unknown_key_and_bad_file(
     local_file = tmp_path / LOCAL_CONFIG_FILENAME
 
     locked_cases = [
-        '[workflow_kit]\nprofile = "light"\n',
-        '[workflow_kit]\nharnesses = ["claude"]\n',
-        '[workflow_kit]\nantigravity_file = "GEMINI.md"\n',
-        "[workflow_kit]\njunie_legacy_guidelines = true\n",
-        '[workflow_kit]\ncopilot_apply_to = "src/**"\n',
-        '[workflow_kit]\nskills_mode = "global"\n',
-        "[workflow_kit.bar]\n",
-        "[workflow_kit.bar]\nreal_cases_only = true\n",
-        "[workflow_kit.bar]\nrequire_tests_doc_parity = false\n",
-        "[workflow_kit.git]\n",
-        '[workflow_kit.git]\ndefault_branch = "dev"\n',
-        '[workflow_kit.git]\ndelivery_mode = "direct-merge"\n',
-        "[workflow_kit.tests]\n",
-        '[workflow_kit.tests]\nroots = ["spec"]\n',
-        '[workflow_kit.docs]\nintent = "docs/other.md"\n',
-        '[workflow_kit.docs]\nhow_it_works = "docs/other.md"\n',
-        '[workflow_kit.docs]\ntests = "docs/other.md"\n',
-        '[workflow_kit.docs]\nfindings = "docs/other.md"\n',
-        '[workflow_kit.docs]\nnits_dir = ""\n',
-        "[workflow_kit.hygiene]\nmax_followups_before_checkin = 9\n",
+        '[stewardkit]\nprofile = "light"\n',
+        '[stewardkit]\nharnesses = ["claude"]\n',
+        '[stewardkit]\nantigravity_file = "GEMINI.md"\n',
+        "[stewardkit]\njunie_legacy_guidelines = true\n",
+        '[stewardkit]\ncopilot_apply_to = "src/**"\n',
+        '[stewardkit]\nskills_mode = "global"\n',
+        "[stewardkit.bar]\n",
+        "[stewardkit.bar]\nreal_cases_only = true\n",
+        "[stewardkit.bar]\nrequire_tests_doc_parity = false\n",
+        "[stewardkit.git]\n",
+        '[stewardkit.git]\ndefault_branch = "dev"\n',
+        '[stewardkit.git]\ndelivery_mode = "direct-merge"\n',
+        "[stewardkit.tests]\n",
+        '[stewardkit.tests]\nroots = ["spec"]\n',
+        '[stewardkit.docs]\nintent = "docs/other.md"\n',
+        '[stewardkit.docs]\nhow_it_works = "docs/other.md"\n',
+        '[stewardkit.docs]\ntests = "docs/other.md"\n',
+        '[stewardkit.docs]\nfindings = "docs/other.md"\n',
+        '[stewardkit.docs]\nnits_dir = ""\n',
+        "[stewardkit.hygiene]\nmax_followups_before_checkin = 9\n",
     ]
     for body in locked_cases:
         local_file.write_text(body, encoding="utf-8")
@@ -684,11 +684,11 @@ def test_local_config_rejects_every_locked_key_table_unknown_key_and_bad_file(
     unknown_or_bad_cases = [
         "not = [valid toml",
         "top_level_extra = true\n",
-        'workflow_kit = "not_a_table"\n',
-        "[workflow_kit]\nunknown_setting = true\n",
-        "[workflow_kit.unknown_table]\na = 1\n",
-        "[workflow_kit.docs]\nunknown_doc_key = true\n",
-        "[workflow_kit.hygiene]\nunknown_hygiene_key = true\n",
+        'stewardkit = "not_a_table"\n',
+        "[stewardkit]\nunknown_setting = true\n",
+        "[stewardkit.unknown_table]\na = 1\n",
+        "[stewardkit.docs]\nunknown_doc_key = true\n",
+        "[stewardkit.hygiene]\nunknown_hygiene_key = true\n",
     ]
     for body in unknown_or_bad_cases:
         local_file.write_text(body, encoding="utf-8")
@@ -726,13 +726,13 @@ def test_load_config_validates_shared_config_before_applying_local_overrides(
 
     # Valid local overrides covering all 7 allowlisted keys
     local_file.write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'orchestration_mode = "single-agent"\n'
         'recommended_specialist_catalog = ""\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "UTC"\n'
         'clock_format = "24h"\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 5.0\n"
         'disk_check_path = "/tmp"\n'
         "allow_overnight_loops = false\n",
@@ -740,12 +740,12 @@ def test_load_config_validates_shared_config_before_applying_local_overrides(
     )
 
     invalid_shared_cases = [
-        '[workflow_kit]\norchestration_mode = "bogus"\n',
-        "[workflow_kit]\nrecommended_specialist_catalog = 123\n",
-        '[workflow_kit.docs]\ntimezone = "Mars/Olympus"\n',
-        '[workflow_kit.docs]\nclock_format = "99h"\n',
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = -5.0\n",
-        '[workflow_kit.hygiene]\nallow_overnight_loops = "yes"\n',
+        '[stewardkit]\norchestration_mode = "bogus"\n',
+        "[stewardkit]\nrecommended_specialist_catalog = 123\n",
+        '[stewardkit.docs]\ntimezone = "Mars/Olympus"\n',
+        '[stewardkit.docs]\nclock_format = "99h"\n',
+        "[stewardkit.hygiene]\nmin_free_disk_gb = -5.0\n",
+        '[stewardkit.hygiene]\nallow_overnight_loops = "yes"\n',
     ]
     for body in invalid_shared_cases:
         shared_file.write_text(body, encoding="utf-8")
@@ -792,20 +792,20 @@ def test_minimal_dump_config_switches_profile_and_resolve_config_with_sources_tr
         for pkey in expected:
             assert sources[pkey] == "profile"
 
-    # Minimal TOML with only [workflow_kit] tracks "default", "profile", "shared", and "local"
+    # Minimal TOML with only [stewardkit] tracks "default", "profile", "shared", and "local"
     sparse_repo = tmp_path / "sparse"
     sparse_repo.mkdir()
     (sparse_repo / CONFIG_FILENAME).write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'profile = "strict"\n'
-        "[workflow_kit.git]\n"
+        "[stewardkit.git]\n"
         'default_branch = "trunk"\n',
         encoding="utf-8",
     )
     (sparse_repo / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'orchestration_mode = "single-agent"\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'clock_format = "24h"\n',
         encoding="utf-8",
     )
@@ -838,7 +838,7 @@ def test_assert_contained_path_and_config_io_block_symlinks_and_escapes(tmp_path
 
     # Live, dangling, cyclic, and intermediate-directory symlinks fail
     real_outside = outside / "target.toml"
-    real_outside.write_text("[workflow_kit]\n", encoding="utf-8")
+    real_outside.write_text("[stewardkit]\n", encoding="utf-8")
 
     live_link = repo / "live.toml"
     live_link.symlink_to(real_outside)
@@ -862,14 +862,14 @@ def test_assert_contained_path_and_config_io_block_symlinks_and_escapes(tmp_path
     with pytest.raises(ConfigError, match="symlink"):
         assert_contained_path(dir_link / "nested.md", repo)
 
-    # load_config and write_config reject symlinked .workflow-kit.toml and .workflow-kit.local.toml
+    # load_config and write_config reject symlinked .stewardkit.toml and .stewardkit.local.toml
     cfg_link = repo / CONFIG_FILENAME
     cfg_link.symlink_to(real_outside)
     with pytest.raises(ConfigError, match="symlink"):
         load_config(repo)
     with pytest.raises(ConfigError, match="symlink"):
         write_config(repo, WorkflowConfig())
-    assert real_outside.read_text(encoding="utf-8") == "[workflow_kit]\n"
+    assert real_outside.read_text(encoding="utf-8") == "[stewardkit]\n"
     cfg_link.unlink()
 
     write_config(repo, WorkflowConfig())
@@ -889,9 +889,9 @@ def test_relative_repo_and_config_paths_avoid_double_prefix_and_block_symlinks(
     outside.mkdir()
 
     outside_shared = outside / "shared.toml"
-    outside_shared.write_text('[workflow_kit]\nprofile = "light"\n', encoding="utf-8")
+    outside_shared.write_text('[stewardkit]\nprofile = "light"\n', encoding="utf-8")
     outside_local = outside / "local.toml"
-    outside_local.write_text('[workflow_kit.docs]\nclock_format = "24h"\n', encoding="utf-8")
+    outside_local.write_text('[stewardkit.docs]\nclock_format = "24h"\n', encoding="utf-8")
 
     monkeypatch.chdir(tmp_path)
     rel_repo = Path("rel_repo")
@@ -911,7 +911,7 @@ def test_relative_repo_and_config_paths_avoid_double_prefix_and_block_symlinks(
     # load_config, resolve_config_with_sources, apply_local_overrides, and validate_local_config
     # all work cleanly on relative repo and config-file paths
     (repo / LOCAL_CONFIG_FILENAME).write_text(
-        '[workflow_kit.docs]\nclock_format = "24h"\n',
+        '[stewardkit.docs]\nclock_format = "24h"\n',
         encoding="utf-8",
     )
     loaded_dir = load_config(rel_repo)
@@ -933,7 +933,7 @@ def test_relative_repo_and_config_paths_avoid_double_prefix_and_block_symlinks(
     assert applied_dir.docs.clock_format == "24h"
     assert applied_file.docs.clock_format == "24h"
 
-    # Symlinked .workflow-kit.local.toml MUST be blocked for every relative-path entry point
+    # Symlinked .stewardkit.local.toml MUST be blocked for every relative-path entry point
     (repo / LOCAL_CONFIG_FILENAME).unlink()
     (repo / LOCAL_CONFIG_FILENAME).symlink_to(outside_local)
     for call in (
@@ -950,7 +950,7 @@ def test_relative_repo_and_config_paths_avoid_double_prefix_and_block_symlinks(
             call()
     (repo / LOCAL_CONFIG_FILENAME).unlink()
 
-    # Symlinked .workflow-kit.toml MUST be blocked on relative paths without touching outside targets
+    # Symlinked .stewardkit.toml MUST be blocked on relative paths without touching outside targets
     (repo / CONFIG_FILENAME).unlink()
     (repo / CONFIG_FILENAME).symlink_to(outside_shared)
     for call in (
@@ -962,7 +962,7 @@ def test_relative_repo_and_config_paths_avoid_double_prefix_and_block_symlinks(
     ):
         with pytest.raises(ConfigError, match="symlink"):
             call()
-    assert outside_shared.read_text(encoding="utf-8") == '[workflow_kit]\nprofile = "light"\n'
+    assert outside_shared.read_text(encoding="utf-8") == '[stewardkit]\nprofile = "light"\n'
     assert not (repo / "rel_repo").exists()
 
     # Bare filename and "." from inside the repo also reject symlinks
@@ -1085,7 +1085,7 @@ def test_symlinked_toml_paths_pointing_to_external_dir_never_escape_repo(
     # External directory contains valid shared and local configs that must never be loaded
     write_config(ext_dir, WorkflowConfig(profile="light"))
     (ext_dir / LOCAL_CONFIG_FILENAME).write_text(
-        '[workflow_kit.docs]\nclock_format = "24h"\n',
+        '[stewardkit.docs]\nclock_format = "24h"\n',
         encoding="utf-8",
     )
 
@@ -1103,7 +1103,7 @@ def test_symlinked_toml_paths_pointing_to_external_dir_never_escape_repo(
     assert config_path_for(real_toml_dir) == real_toml_dir / CONFIG_FILENAME
     assert local_config_path_for(real_toml_dir) == real_toml_dir / LOCAL_CONFIG_FILENAME
 
-    # Phase 1: .workflow-kit.toml -> ext_dir and custom.toml -> ext_dir (no local file in evil_repo)
+    # Phase 1: .stewardkit.toml -> ext_dir and custom.toml -> ext_dir (no local file in evil_repo)
     monkeypatch.chdir(tmp_path)
     rel_repo = Path("evil_repo")
     for candidate_cfg, candidate_custom in (
@@ -1123,13 +1123,13 @@ def test_symlinked_toml_paths_pointing_to_external_dir_never_escape_repo(
                 load_config(target)
             with pytest.raises(ConfigError, match="symlink"):
                 resolve_config_with_sources(target)
-            # Local-config helpers stay in evil_repo and never read ext_dir/.workflow-kit.local.toml
+            # Local-config helpers stay in evil_repo and never read ext_dir/.stewardkit.local.toml
             applied = apply_local_overrides(base_cfg, target)
             assert applied == base_cfg
             assert applied.local_overrides == []
             assert validate_local_config(target) == []
 
-    # Phase 2: .workflow-kit.local.toml -> ext_dir MUST also be blocked without following ext_dir
+    # Phase 2: .stewardkit.local.toml -> ext_dir MUST also be blocked without following ext_dir
     local_link.symlink_to(ext_dir)
     for candidate_cfg, candidate_custom, candidate_local in (
         (cfg_link, custom_link, local_link),
@@ -1220,7 +1220,7 @@ def test_resolve_harness_paths_honors_xdg_config_home_and_windows_appdata(tmp_pa
 
     # 4. Specialist skill dirs are derived cleanly for plugin and multi-root harnesses
     ag_paths = resolve_harness_paths("antigravity", home=home, env={}, platform="linux")
-    assert ag_paths.global_dir == home.resolve() / ".gemini/config/plugins/agent-workflow-kit"
+    assert ag_paths.global_dir == home.resolve() / ".gemini/config/plugins/stewardkit"
     assert ag_paths.specialist_skill_dirs == (home.resolve() / ".gemini/config/skills",)
 
     codex_paths = resolve_harness_paths("codex", home=home, env={}, platform="linux")
@@ -1312,15 +1312,15 @@ def test_schema_version_validation_forward_compatibility_warnings_and_local_lock
     for bad_sv in ("schema_version = 0", "schema_version = -2", "schema_version = true", 'schema_version = "2"', "schema_version = 1.5"):
         bad_dir = tmp_path / f"bad_{abs(hash(bad_sv))}"
         bad_dir.mkdir()
-        (bad_dir / CONFIG_FILENAME).write_text(f"[workflow_kit]\n{bad_sv}\n", encoding="utf-8")
+        (bad_dir / CONFIG_FILENAME).write_text(f"[stewardkit]\n{bad_sv}\n", encoding="utf-8")
         with pytest.raises(ConfigError, match="schema_version"):
             load_config(bad_dir)
 
-    # schema_version is locked to shared config and rejected in .workflow-kit.local.toml
+    # schema_version is locked to shared config and rejected in .stewardkit.local.toml
     lock_dir = tmp_path / "lock_dir"
     lock_dir.mkdir()
     write_config(lock_dir, WorkflowConfig())
-    (lock_dir / LOCAL_CONFIG_FILENAME).write_text("[workflow_kit]\nschema_version = 2\n", encoding="utf-8")
+    (lock_dir / LOCAL_CONFIG_FILENAME).write_text("[stewardkit]\nschema_version = 2\n", encoding="utf-8")
     with pytest.raises(ConfigError, match="locked"):
         load_config(lock_dir)
 
@@ -1328,7 +1328,7 @@ def test_schema_version_validation_forward_compatibility_warnings_and_local_lock
     strict_v1 = tmp_path / "strict_v1"
     strict_v1.mkdir()
     (strict_v1 / CONFIG_FILENAME).write_text(
-        "[workflow_kit]\nschema_version = 1\nfuture_knob = true\n",
+        "[stewardkit]\nschema_version = 1\nfuture_knob = true\n",
         encoding="utf-8",
     )
     with pytest.raises(ConfigError, match="unknown"):
@@ -1339,19 +1339,19 @@ def test_schema_version_validation_forward_compatibility_warnings_and_local_lock
     future_v2.mkdir()
     (future_v2 / CONFIG_FILENAME).write_text(
         "top_level_future = 1\n"
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         "schema_version = 2\n"
         'profile = "strict"\n'
         'future_root_knob = "v2"\n'
-        "[workflow_kit.future_table]\n"
+        "[stewardkit.future_table]\n"
         "x = 1\n"
-        "[workflow_kit.git]\n"
+        "[stewardkit.git]\n"
         'default_branch = "trunk"\n'
         "future_git_opt = true\n",
         encoding="utf-8",
     )
     (future_v2 / LOCAL_CONFIG_FILENAME).write_text(
-        '[workflow_kit.docs]\nclock_format = "24h"\n',
+        '[stewardkit.docs]\nclock_format = "24h"\n',
         encoding="utf-8",
     )
     loaded_v2, sources_v2 = resolve_config_with_sources(future_v2)
@@ -1370,7 +1370,7 @@ def test_schema_version_validation_forward_compatibility_warnings_and_local_lock
 
 
 def test_find_repo_root_walks_up_to_config_and_stops_at_git_boundary(tmp_path: Path) -> None:
-    # 1. Walks up from nested directory and file path to nearest .workflow-kit.toml
+    # 1. Walks up from nested directory and file path to nearest .stewardkit.toml
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
     write_config(repo, WorkflowConfig())
@@ -1381,7 +1381,7 @@ def test_find_repo_root_walks_up_to_config_and_stops_at_git_boundary(tmp_path: P
     assert find_repo_root(deep_file.parent) == repo.resolve()
     assert find_repo_root(deep_file) == repo.resolve()
 
-    # 2. Stops at inner .git directory boundary and never escapes to parent .workflow-kit.toml
+    # 2. Stops at inner .git directory boundary and never escapes to parent .stewardkit.toml
     inner_dir_git = repo / "sub_git"
     (inner_dir_git / ".git").mkdir(parents=True)
     inner_nested = inner_dir_git / "a" / "b"
@@ -1396,18 +1396,18 @@ def test_find_repo_root_walks_up_to_config_and_stops_at_git_boundary(tmp_path: P
     wt_nested.mkdir()
     assert find_repo_root(wt_nested) == wt_nested.resolve()
 
-    # 4. Symlinked .workflow-kit.toml file argument stays in repo (does not follow outside)
+    # 4. Symlinked .stewardkit.toml file argument stays in repo (does not follow outside)
     outside = tmp_path / "outside"
     outside.mkdir()
     ext_toml = outside / "ext.toml"
-    ext_toml.write_text("[workflow_kit]\n", encoding="utf-8")
+    ext_toml.write_text("[stewardkit]\n", encoding="utf-8")
     sym_repo = tmp_path / "sym_repo"
     sym_repo.mkdir()
     sym_cfg = sym_repo / CONFIG_FILENAME
     sym_cfg.symlink_to(ext_toml)
     assert find_repo_root(sym_cfg) == sym_repo.resolve()
 
-    # Symlinked .workflow-kit.toml pointing to an external directory also stays in repo
+    # Symlinked .stewardkit.toml pointing to an external directory also stays in repo
     dir_cfg_repo = tmp_path / "dir_cfg_repo"
     dir_cfg_repo.mkdir()
     dir_cfg = dir_cfg_repo / CONFIG_FILENAME
@@ -1486,7 +1486,7 @@ def test_docs_findings_opt_out_and_directory_paths_in_docs_config(tmp_path: Path
     omitted_repo = tmp_path / "omitted"
     omitted_repo.mkdir()
     (omitted_repo / CONFIG_FILENAME).write_text(
-        '[workflow_kit.docs]\nfindings = ""\n',
+        '[stewardkit.docs]\nfindings = ""\n',
         encoding="utf-8",
     )
     loaded_omitted = load_config(omitted_repo)
@@ -1496,7 +1496,7 @@ def test_docs_findings_opt_out_and_directory_paths_in_docs_config(tmp_path: Path
     both_empty = tmp_path / "both_empty"
     both_empty.mkdir()
     (both_empty / CONFIG_FILENAME).write_text(
-        '[workflow_kit.docs]\nfindings = ""\nnits_dir = ""\n',
+        '[stewardkit.docs]\nfindings = ""\nnits_dir = ""\n',
         encoding="utf-8",
     )
     assert load_config(both_empty).bar.exempt_review_files == []
@@ -1529,21 +1529,21 @@ def test_user_config_path_and_external_state_dir_across_os_env_and_custom_home(
 
     # 1. POSIX defaults & explicit XDG env vars (relative values ignored)
     assert user_config_path(home=home, env={}, platform="linux") == (
-        home.resolve() / ".config" / "workflow-kit" / USER_CONFIG_FILENAME
+        home.resolve() / ".config" / "stewardkit" / USER_CONFIG_FILENAME
     )
     assert user_config_path(
         home=home, env={"XDG_CONFIG_HOME": str(xdg_cfg)}, platform="darwin"
-    ) == xdg_cfg / "workflow-kit" / USER_CONFIG_FILENAME
+    ) == xdg_cfg / "stewardkit" / USER_CONFIG_FILENAME
     assert user_config_path(
         home=home, env={"XDG_CONFIG_HOME": "relative/cfg"}, platform="linux"
-    ) == home.resolve() / ".config" / "workflow-kit" / USER_CONFIG_FILENAME
+    ) == home.resolve() / ".config" / "stewardkit" / USER_CONFIG_FILENAME
 
     # 2. Windows %APPDATA% & fallback
     assert user_config_path(
         home=home, env={"APPDATA": str(appdata)}, platform="win32"
-    ) == appdata / "workflow-kit" / USER_CONFIG_FILENAME
+    ) == appdata / "stewardkit" / USER_CONFIG_FILENAME
     assert user_config_path(home=home, env={}, platform="win32") == (
-        home.resolve() / "AppData" / "Roaming" / "workflow-kit" / USER_CONFIG_FILENAME
+        home.resolve() / "AppData" / "Roaming" / "stewardkit" / USER_CONFIG_FILENAME
     )
 
     # 3. Ambient env outside custom `home` is ignored; inside `home` is honored
@@ -1555,10 +1555,10 @@ def test_user_config_path_and_external_state_dir_across_os_env_and_custom_home(
     monkeypatch.setenv("LOCALAPPDATA", str(ext_state))
 
     assert user_config_path(home=home, platform="linux") == (
-        home.resolve() / ".config" / "workflow-kit" / USER_CONFIG_FILENAME
+        home.resolve() / ".config" / "stewardkit" / USER_CONFIG_FILENAME
     )
     assert user_config_path(home=home, platform="win32") == (
-        home.resolve() / "AppData" / "Roaming" / "workflow-kit" / USER_CONFIG_FILENAME
+        home.resolve() / "AppData" / "Roaming" / "stewardkit" / USER_CONFIG_FILENAME
     )
 
     in_home_cfg = home / "my_xdg"
@@ -1566,7 +1566,7 @@ def test_user_config_path_and_external_state_dir_across_os_env_and_custom_home(
     monkeypatch.setenv("XDG_CONFIG_HOME", str(in_home_cfg))
     monkeypatch.setenv("XDG_STATE_HOME", str(in_home_state))
     assert user_config_path(home=home, platform="linux") == (
-        in_home_cfg / "workflow-kit" / USER_CONFIG_FILENAME
+        in_home_cfg / "stewardkit" / USER_CONFIG_FILENAME
     )
 
     # 4. external_state_dir: deterministic slug, OS env vars, custom-home containment, zero writes
@@ -1576,25 +1576,25 @@ def test_user_config_path_and_external_state_dir_across_os_env_and_custom_home(
     expected_slug = f"My-Repo-2026-{expected_digest}"
 
     state_posix = external_state_dir(repo, home=home, env={}, platform="linux")
-    assert state_posix == home.resolve() / ".local" / "state" / "workflow-kit" / "repos" / expected_slug
+    assert state_posix == home.resolve() / ".local" / "state" / "stewardkit" / "repos" / expected_slug
     assert not state_posix.exists()
     assert not (home / ".local").exists()
 
     assert external_state_dir(
         repo, home=home, env={"XDG_STATE_HOME": str(xdg_state)}, platform="linux"
-    ) == xdg_state / "workflow-kit" / "repos" / expected_slug
+    ) == xdg_state / "stewardkit" / "repos" / expected_slug
     assert external_state_dir(repo, home=home, platform="linux") == (
-        in_home_state / "workflow-kit" / "repos" / expected_slug
+        in_home_state / "stewardkit" / "repos" / expected_slug
     )
     assert external_state_dir(
         repo, home=home, env={"LOCALAPPDATA": str(localappdata)}, platform="win32"
-    ) == localappdata / "workflow-kit" / "repos" / expected_slug
+    ) == localappdata / "stewardkit" / "repos" / expected_slug
     assert external_state_dir(repo, home=home, env={}, platform="win32") == (
-        home.resolve() / "AppData" / "Local" / "workflow-kit" / "repos" / expected_slug
+        home.resolve() / "AppData" / "Local" / "stewardkit" / "repos" / expected_slug
     )
     # Ambient LOCALAPPDATA outside custom home is ignored
     assert external_state_dir(repo, home=home, platform="win32") == (
-        home.resolve() / "AppData" / "Local" / "workflow-kit" / "repos" / expected_slug
+        home.resolve() / "AppData" / "Local" / "stewardkit" / "repos" / expected_slug
     )
 
 
@@ -1686,17 +1686,17 @@ def test_user_config_schema_validation_symlinks_write_safety_and_projectless_iso
 
     # 3. Repo-only keys rejected for schema_version <= 1, warned for schema_version > 1
     disallowed_payloads = [
-        '[workflow_kit]\nharnesses = ["claude"]\n',
-        '[workflow_kit]\nantigravity_file = "GEMINI.md"\n',
-        '[workflow_kit]\ncopilot_apply_to = "src/**"\n',
-        "[workflow_kit]\njunie_legacy_guidelines = true\n",
-        '[workflow_kit]\nskills_mode = "global"\n',
-        "[workflow_kit.bar]\nreal_cases_only = true\n",
-        '[workflow_kit.tests]\nroots = ["tests"]\n',
-        '[workflow_kit.docs]\nintent = "docs/intent.md"\n',
-        '[workflow_kit.git]\ndefault_branch = "trunk"\n',
-        '[workflow_kit.git]\nmerge_strategy = "squash"\n',
-        "[workflow_kit]\nunknown_key = true\n",
+        '[stewardkit]\nharnesses = ["claude"]\n',
+        '[stewardkit]\nantigravity_file = "GEMINI.md"\n',
+        '[stewardkit]\ncopilot_apply_to = "src/**"\n',
+        "[stewardkit]\njunie_legacy_guidelines = true\n",
+        '[stewardkit]\nskills_mode = "global"\n',
+        "[stewardkit.bar]\nreal_cases_only = true\n",
+        '[stewardkit.tests]\nroots = ["tests"]\n',
+        '[stewardkit.docs]\nintent = "docs/intent.md"\n',
+        '[stewardkit.git]\ndefault_branch = "trunk"\n',
+        '[stewardkit.git]\nmerge_strategy = "squash"\n',
+        "[stewardkit]\nunknown_key = true\n",
     ]
     for raw_toml in disallowed_payloads:
         sym_uc.write_text(raw_toml, encoding="utf-8")
@@ -1704,8 +1704,8 @@ def test_user_config_schema_validation_symlinks_write_safety_and_projectless_iso
             load_user_config_data(home_dir=home_sym, env={}, platform="linux")
 
     sym_uc.write_text(
-        "[workflow_kit]\nschema_version = 2\nfuture_flag = true\n"
-        '[workflow_kit.projectless]\nstate_mode = "external"\nfuture_opt = 1\n',
+        "[stewardkit]\nschema_version = 2\nfuture_flag = true\n"
+        '[stewardkit.projectless]\nstate_mode = "external"\nfuture_opt = 1\n',
         encoding="utf-8",
     )
     future_uc = load_user_config_data(home_dir=home_sym, env={}, platform="linux")
@@ -1713,11 +1713,11 @@ def test_user_config_schema_validation_symlinks_write_safety_and_projectless_iso
     assert future_uc.schema_version == 2
     assert len(future_uc.warnings) >= 3
 
-    # 4. [workflow_kit.projectless] is user-config-only (rejected in repo & local configs)
+    # 4. [stewardkit.projectless] is user-config-only (rejected in repo & local configs)
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / CONFIG_FILENAME).write_text(
-        '[workflow_kit]\nprofile = "standard"\n[workflow_kit.projectless]\nstate_mode = "external"\n',
+        '[stewardkit]\nprofile = "standard"\n[stewardkit.projectless]\nstate_mode = "external"\n',
         encoding="utf-8",
     )
     with pytest.raises(ConfigError, match="projectless"):
@@ -1725,7 +1725,7 @@ def test_user_config_schema_validation_symlinks_write_safety_and_projectless_iso
 
     write_config(repo, WorkflowConfig())
     (repo / LOCAL_CONFIG_FILENAME).write_text(
-        '[workflow_kit.projectless]\nstate_mode = "external"\n',
+        '[stewardkit.projectless]\nstate_mode = "external"\n',
         encoding="utf-8",
     )
     with pytest.raises(ConfigError, match="projectless"):
@@ -1762,20 +1762,20 @@ def test_four_layer_config_precedence_project_global_excluded_and_detect_git_con
         exclude_paths=[str(excl_dir)],
     )
 
-    # 1. Project Mode: sparse .workflow-kit.toml with profile="strict" and explicit docs.clock_format="12h"
+    # 1. Project Mode: sparse .stewardkit.toml with profile="strict" and explicit docs.clock_format="12h"
     #    - Mode stays "project" even though proj_in_excl is under exclude_paths!
     #    - User config fills ONLY the 7 personal/machine keys omitted by shared config.
     #    - Team Bar, Git, profile, and max_followups_before_checkin are NEVER weakened by user config.
     #    - Local config (Layer 4) wins over user config and shared config.
     (proj_in_excl / CONFIG_FILENAME).write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'profile = "strict"\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'clock_format = "12h"\n',
         encoding="utf-8",
     )
     (proj_in_excl / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "UTC"\n',
         encoding="utf-8",
     )
@@ -1830,7 +1830,7 @@ def test_four_layer_config_precedence_project_global_excluded_and_detect_git_con
     subprocess.run(["git", "-C", str(global_repo), "add", "."], check=True, capture_output=True)
     subprocess.run(["git", "-C", str(global_repo), "commit", "-m", "init"], check=True, capture_output=True)
     (global_repo / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = 0.0\n", encoding="utf-8"
+        "[stewardkit.hygiene]\nmin_free_disk_gb = 0.0\n", encoding="utf-8"
     )
 
     g_cfg, g_sources = resolve_config_with_sources(
@@ -1850,7 +1850,7 @@ def test_four_layer_config_precedence_project_global_excluded_and_detect_git_con
     assert "hygiene.min_free_disk_gb" not in g_cfg.user_overrides
     assert g_cfg.projectless.state_mode == "external"
 
-    # 3. Excluded Mode: directory under projectless.exclude_paths without .workflow-kit.toml
+    # 3. Excluded Mode: directory under projectless.exclude_paths without .stewardkit.toml
     excl_cfg, _excl_sources = resolve_config_with_sources(
         excl_sub, home_dir=home, env={}, platform="linux"
     )
@@ -1945,22 +1945,22 @@ def test_exclude_paths_rejects_relative_and_expands_tilde_under_custom_home(
 def test_load_user_config_data_fails_closed_on_broken_cyclic_or_file_parent_dir(
     tmp_path: Path,
 ) -> None:
-    # 1. Cyclic symlink at ~/.config/workflow-kit raises ConfigError (never silent None)
+    # 1. Cyclic symlink at ~/.config/stewardkit raises ConfigError (never silent None)
     home_cyc = tmp_path / "home_cyc"
     cfg_root_cyc = home_cyc / ".config"
     cfg_root_cyc.mkdir(parents=True)
-    wk_cyc = cfg_root_cyc / "workflow-kit"
-    other_cyc = cfg_root_cyc / "workflow-kit-loop"
+    wk_cyc = cfg_root_cyc / "stewardkit"
+    other_cyc = cfg_root_cyc / "stewardkit-loop"
     wk_cyc.symlink_to(other_cyc)
     other_cyc.symlink_to(wk_cyc)
     with pytest.raises(ConfigError):
         load_user_config_data(home_dir=home_cyc, env={}, platform="linux")
 
-    # 2. Broken/dangling symlink at ~/.config/workflow-kit raises ConfigError
+    # 2. Broken/dangling symlink at ~/.config/stewardkit raises ConfigError
     home_broken = tmp_path / "home_broken"
     cfg_root_broken = home_broken / ".config"
     cfg_root_broken.mkdir(parents=True)
-    (cfg_root_broken / "workflow-kit").symlink_to(tmp_path / "nonexistent_dotfiles_dir")
+    (cfg_root_broken / "stewardkit").symlink_to(tmp_path / "nonexistent_dotfiles_dir")
     with pytest.raises(ConfigError, match="broken symlink"):
         load_user_config_data(home_dir=home_broken, env={}, platform="linux")
 
@@ -1971,11 +1971,11 @@ def test_load_user_config_data_fails_closed_on_broken_cyclic_or_file_parent_dir(
     with pytest.raises(ConfigError, match="broken symlink"):
         load_user_config_data(home_dir=home_broken_top, env={}, platform="linux")
 
-    # 4. Regular file at ~/.config/workflow-kit raises ConfigError
+    # 4. Regular file at ~/.config/stewardkit raises ConfigError
     home_file = tmp_path / "home_file"
     cfg_root_file = home_file / ".config"
     cfg_root_file.mkdir(parents=True)
-    (cfg_root_file / "workflow-kit").write_text("not a directory\n", encoding="utf-8")
+    (cfg_root_file / "stewardkit").write_text("not a directory\n", encoding="utf-8")
     with pytest.raises(ConfigError):
         load_user_config_data(home_dir=home_file, env={}, platform="linux")
 
@@ -1984,7 +1984,7 @@ def test_load_user_config_data_fails_closed_on_broken_cyclic_or_file_parent_dir(
     (home_ok_link / ".config").mkdir(parents=True)
     real_dotfiles_dir = tmp_path / "real_dotfiles_wk"
     real_dotfiles_dir.mkdir()
-    (home_ok_link / ".config" / "workflow-kit").symlink_to(real_dotfiles_dir)
+    (home_ok_link / ".config" / "stewardkit").symlink_to(real_dotfiles_dir)
     assert load_user_config_data(home_dir=home_ok_link, env={}, platform="linux") is None
 
 
@@ -1998,9 +1998,9 @@ def test_windows_drive_and_root_relative_appdata_env_vars_fall_back_safely(
     expected_digest = hashlib.sha256(repo.resolve().as_posix().encode("utf-8")).hexdigest()[:12]
     expected_slug = f"repo-{expected_digest}"
 
-    expected_uc_fallback = home.resolve() / "AppData" / "Roaming" / "workflow-kit" / USER_CONFIG_FILENAME
+    expected_uc_fallback = home.resolve() / "AppData" / "Roaming" / "stewardkit" / USER_CONFIG_FILENAME
     expected_state_fallback = (
-        home.resolve() / "AppData" / "Local" / "workflow-kit" / "repos" / expected_slug
+        home.resolve() / "AppData" / "Local" / "stewardkit" / "repos" / expected_slug
     )
 
     for bad_env in ("C:relative", "D:foo\\bar", "\\relative", "\\", "relative\\appdata"):
@@ -2023,11 +2023,11 @@ def test_windows_drive_and_root_relative_appdata_env_vars_fall_back_safely(
     win_local = "C:\\Users\\dev\\AppData\\Local"
     assert (
         user_config_path(home=home, env={"APPDATA": win_appdata}, platform="win32")
-        == Path(win_appdata) / "workflow-kit" / USER_CONFIG_FILENAME
+        == Path(win_appdata) / "stewardkit" / USER_CONFIG_FILENAME
     )
     assert (
         external_state_dir(repo, home=home, env={"LOCALAPPDATA": win_local}, platform="win32")
-        == Path(win_local) / "workflow-kit" / "repos" / expected_slug
+        == Path(win_local) / "stewardkit" / "repos" / expected_slug
     )
     oc_win = resolve_harness_paths("opencode", home=home, env={"APPDATA": win_appdata}, platform="win32")
     assert oc_win.global_dir == Path(win_appdata) / "opencode" / "skills"

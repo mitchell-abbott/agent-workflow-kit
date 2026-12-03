@@ -1,4 +1,4 @@
-"""Unit tests for `workflow-kit doctor` diagnostics."""
+"""Unit tests for `stewardkit doctor` diagnostics."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ import subprocess
 import sys
 import pytest
 
-from workflow_kit.cli import main
-from workflow_kit.config import (
+from stewardkit.cli import main
+from stewardkit.config import (
     CONFIG_FILENAME,
     DEFAULT_SPECIALIST_CATALOG,
     LOCAL_CONFIG_FILENAME,
@@ -20,9 +20,9 @@ from workflow_kit.config import (
     write_config,
     write_user_config,
 )
-from workflow_kit.doctor import has_failures, run_doctor, validate_kit_manifests
-from workflow_kit.harnesses import ANTIGRAVITY_MAX_RULE_BYTES
-from workflow_kit.installer import MANAGED_SKILL_NAMES, init_repo, install_global
+from stewardkit.doctor import has_failures, run_doctor, validate_kit_manifests
+from stewardkit.harnesses import ANTIGRAVITY_MAX_RULE_BYTES
+from stewardkit.installer import MANAGED_SKILL_NAMES, init_repo, install_global
 
 _DiskUsage = namedtuple("_DiskUsage", ["total", "used", "free"])
 
@@ -33,7 +33,7 @@ def _healthy_kit(root: Path) -> Path:
     (kit / "plugin.json").write_text(
         json.dumps(
             {
-                "name": "agent-workflow-kit",
+                "name": "stewardkit",
                 "description": "Workflow kit plugin",
                 "suggestedPrompts": ["Prompt 1", "Prompt 2", "Prompt 3"],
             }
@@ -42,7 +42,7 @@ def _healthy_kit(root: Path) -> Path:
     )
     (kit / ".claude-plugin").mkdir()
     (kit / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps({"name": "agent-workflow-kit", "version": "0.1.0", "skills": "./skills"}),
+        json.dumps({"name": "stewardkit", "version": "0.1.0", "skills": "./skills"}),
         encoding="utf-8",
     )
     (kit / "rules").mkdir()
@@ -164,7 +164,7 @@ def test_doctor_fails_on_invalid_plugin_json_keys_or_too_many_suggested_prompts(
     (kit / "plugin.json").write_text(
         json.dumps(
             {
-                "name": "agent-workflow-kit",
+                "name": "stewardkit",
                 "description": "Test",
                 "bogusKey": True,
                 "suggestedPrompts": ["1", "2", "3", "4"],
@@ -307,7 +307,7 @@ def test_doctor_disk_space_honors_zero_disable_custom_threshold_and_disk_check_p
     assert next(r for r in passed_rel if r.name == "disk_space").status == "PASS"
     assert seen_paths == [in_repo_dir.resolve()]
 
-    # 3. External disk_check_path in shared .workflow-kit.toml returns WARN without probing host
+    # 3. External disk_check_path in shared .stewardkit.toml returns WARN without probing host
     custom_vol = tmp_path / "custom-vol"
     custom_vol.mkdir()
     for shared_external in (str(custom_vol), "../custom-vol", str(tmp_path / "missing-mount")):
@@ -320,12 +320,12 @@ def test_doctor_disk_space_honors_zero_disable_custom_threshold_and_disk_check_p
         assert LOCAL_CONFIG_FILENAME in disk_warn.detail
         assert seen_paths == []
 
-    # 4. External disk_check_path in .workflow-kit.local.toml is honored (PASS existing, FAIL missing)
+    # 4. External disk_check_path in .stewardkit.local.toml is honored (PASS existing, FAIL missing)
     cfg.hygiene.disk_check_path = ""
     write_config(repo, cfg)
     local_file = repo / LOCAL_CONFIG_FILENAME
     local_file.write_text(
-        f'[workflow_kit.hygiene]\ndisk_check_path = {json.dumps(str(custom_vol))}\n',
+        f'[stewardkit.hygiene]\ndisk_check_path = {json.dumps(str(custom_vol))}\n',
         encoding="utf-8",
     )
     seen_paths.clear()
@@ -335,7 +335,7 @@ def test_doctor_disk_space_honors_zero_disable_custom_threshold_and_disk_check_p
 
     missing_mount = tmp_path / "missing-mount"
     local_file.write_text(
-        f'[workflow_kit.hygiene]\ndisk_check_path = {json.dumps(str(missing_mount))}\n',
+        f'[stewardkit.hygiene]\ndisk_check_path = {json.dumps(str(missing_mount))}\n',
         encoding="utf-8",
     )
     missing_res = run_doctor(repo_root=repo, home_dir=home, kit_root=kit)
@@ -432,7 +432,7 @@ def test_doctor_specialists_check_warns_with_catalog_or_passes_when_disabled_or_
     spec_disabled = next(r for r in res_disabled if r.name == "specialists")
     assert spec_disabled.status == "PASS"
 
-    # Once a non-workflow-kit user specialist exists -> PASS even with default catalog enabled
+    # Once a non-stewardkit user specialist exists -> PASS even with default catalog enabled
     cfg.recommended_specialist_catalog = DEFAULT_SPECIALIST_CATALOG
     write_config(repo, cfg)
     _add_user_specialist(home)
@@ -456,7 +456,7 @@ def test_doctor_validates_claude_plugin_skills_and_exact_24000_byte_rules_cap(
     # List of existing relative skill paths is accepted
     claude_json = kit / ".claude-plugin" / "plugin.json"
     claude_json.write_text(
-        json.dumps({"name": "agent-workflow-kit", "skills": ["./skills"]}),
+        json.dumps({"name": "stewardkit", "skills": ["./skills"]}),
         encoding="utf-8",
     )
     assert validate_kit_manifests(kit) == []
@@ -467,12 +467,12 @@ def test_doctor_validates_claude_plugin_skills_and_exact_24000_byte_rules_cap(
     loop_a.symlink_to(loop_b)
     loop_b.symlink_to(loop_a)
     for bad_payload, fragment in [
-        ({"name": "agent-workflow-kit"}, "missing 'skills'"),
-        ({"name": "agent-workflow-kit", "skills": ""}, "non-empty string"),
-        ({"name": "agent-workflow-kit", "skills": []}, "non-empty string"),
-        ({"name": "agent-workflow-kit", "skills": "./missing-dir"}, "does not exist"),
-        ({"name": "agent-workflow-kit", "skills": "../outside"}, "escapes kit root"),
-        ({"name": "agent-workflow-kit", "skills": "./loop_skills_a"}, "cannot be resolved"),
+        ({"name": "stewardkit"}, "missing 'skills'"),
+        ({"name": "stewardkit", "skills": ""}, "non-empty string"),
+        ({"name": "stewardkit", "skills": []}, "non-empty string"),
+        ({"name": "stewardkit", "skills": "./missing-dir"}, "does not exist"),
+        ({"name": "stewardkit", "skills": "../outside"}, "escapes kit root"),
+        ({"name": "stewardkit", "skills": "./loop_skills_a"}, "cannot be resolved"),
     ]:
         claude_json.write_text(json.dumps(bad_payload), encoding="utf-8")
         errs = validate_kit_manifests(kit)
@@ -482,7 +482,7 @@ def test_doctor_validates_claude_plugin_skills_and_exact_24000_byte_rules_cap(
 
     # Restore valid Claude manifest and check exact 24,000-byte rules/AGENTS.md boundary
     claude_json.write_text(
-        json.dumps({"name": "agent-workflow-kit", "skills": "./skills"}),
+        json.dumps({"name": "stewardkit", "skills": "./skills"}),
         encoding="utf-8",
     )
     rules_md = kit / "rules" / "AGENTS.md"
@@ -644,11 +644,11 @@ def test_doctor_local_config_reports_active_overrides_failures_and_blocks_stagin
 
     # 1. Valid local overrides are reported clearly, applied to doctor checks, and leave repo_sync clean
     local_file.write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'orchestration_mode = "single-agent"\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "America/Chicago"\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 0.0\n",
         encoding="utf-8",
     )
@@ -669,7 +669,7 @@ def test_doctor_local_config_reports_active_overrides_failures_and_blocks_stagin
     assert next(r for r in res_active if r.name == "disk_space").status == "PASS"
     assert next(r for r in res_active if r.name == "repo_sync").status == "PASS"
 
-    # 2. Staging .workflow-kit.local.toml fails git_hygiene via default blocked_staged_globs
+    # 2. Staging .stewardkit.local.toml fails git_hygiene via default blocked_staged_globs
     subprocess.run(
         ["git", "-C", str(repo), "add", "-f", LOCAL_CONFIG_FILENAME],
         check=True,
@@ -690,8 +690,8 @@ def test_doctor_local_config_reports_active_overrides_failures_and_blocks_stagin
         capture_output=True,
     )
 
-    # 3. Locked key in .workflow-kit.local.toml fails local_config while repo_sync stays PASS
-    local_file.write_text('[workflow_kit]\nprofile = "light"\n', encoding="utf-8")
+    # 3. Locked key in .stewardkit.local.toml fails local_config while repo_sync stays PASS
+    local_file.write_text('[stewardkit]\nprofile = "light"\n', encoding="utf-8")
     res_bad = run_doctor(
         repo_root=repo,
         home_dir=home,
@@ -769,15 +769,15 @@ def test_doctor_local_config_when_shared_config_missing_or_broken(
     home = tmp_path / "home"
     install_global(kit_root=kit, home_dir=home, mode="symlink", install_all=True)
 
-    # Case A: .workflow-kit.toml absent, valid .workflow-kit.local.toml present -> overrides are genuinely active
+    # Case A: .stewardkit.toml absent, valid .stewardkit.local.toml present -> overrides are genuinely active
     uninit_repo = tmp_path / "uninit_repo"
     uninit_repo.mkdir()
     (uninit_repo / "README.md").write_text("# Uninit\n", encoding="utf-8")
     _init_git_repo(uninit_repo, branch="feat/uninit")
     (uninit_repo / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'recommended_specialist_catalog = ""\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 0.0\n",
         encoding="utf-8",
     )
@@ -805,17 +805,17 @@ def test_doctor_local_config_when_shared_config_missing_or_broken(
     assert parity_missing.status == "PASS"
     assert "global mode" in parity_missing.detail
 
-    # Case B: .workflow-kit.toml exists and is broken, valid .workflow-kit.local.toml present -> reported inactive
+    # Case B: .stewardkit.toml exists and is broken, valid .stewardkit.local.toml present -> reported inactive
     broken_repo = tmp_path / "broken_repo"
     broken_repo.mkdir()
     (broken_repo / "README.md").write_text("# Broken\n", encoding="utf-8")
     _init_git_repo(broken_repo, branch="feat/broken")
     (broken_repo / CONFIG_FILENAME).write_text(
-        '[workflow_kit]\norchestration_mode = "invalid-mode"\n',
+        '[stewardkit]\norchestration_mode = "invalid-mode"\n',
         encoding="utf-8",
     )
     (broken_repo / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit.hygiene]\nmin_free_disk_gb = 0.0\n",
+        "[stewardkit.hygiene]\nmin_free_disk_gb = 0.0\n",
         encoding="utf-8",
     )
 
@@ -851,7 +851,7 @@ def test_doctor_ignores_third_party_plugin_json_and_handles_symlinked_repo_files
     (repo / "skills").mkdir()
     (repo / "skills" / "custom.txt").write_text("unrelated\n", encoding="utf-8")
 
-    # Without explicit kit_root, doctor must NOT treat repo as workflow-kit root
+    # Without explicit kit_root, doctor must NOT treat repo as stewardkit root
     res_third_party = run_doctor(
         repo_root=repo,
         home_dir=home,
@@ -893,7 +893,7 @@ def test_doctor_global_install_warns_on_partial_skills_or_incomplete_antigravity
     # 1. Partial skills install (only 2 of 4 skills for claude) -> WARN listing missing skills
     home_partial = tmp_path / "home_partial"
     install_global(kit_root=kit, home_dir=home_partial, harnesses=["claude"], mode="copy")
-    for drop in ("workflow-sweep", "workflow-intent-bar"):
+    for drop in ("steward-sweep", "steward-intent-bar"):
         for child in sorted((home_partial / ".claude/skills" / drop).rglob("*"), reverse=True):
             child.unlink()
         (home_partial / ".claude/skills" / drop).rmdir()
@@ -906,15 +906,15 @@ def test_doctor_global_install_warns_on_partial_skills_or_incomplete_antigravity
     )
     g_partial = next(r for r in res_partial if r.name == "global_install")
     assert g_partial.status == "WARN"
-    assert "workflow-sweep" in g_partial.detail
-    assert "workflow-intent-bar" in g_partial.detail
+    assert "steward-sweep" in g_partial.detail
+    assert "steward-intent-bar" in g_partial.detail
 
     # 2. Incomplete Antigravity plugin (missing plugin.json and one skill) -> WARN
     home_ag = tmp_path / "home_ag"
     install_global(kit_root=kit, home_dir=home_ag, harnesses=["antigravity"], mode="copy")
-    ag_dir = home_ag / ".gemini/config/plugins/agent-workflow-kit"
+    ag_dir = home_ag / ".gemini/config/plugins/stewardkit"
     (ag_dir / "plugin.json").unlink()
-    (ag_dir / "skills" / "workflow-init" / "SKILL.md").unlink()
+    (ag_dir / "skills" / "steward-init" / "SKILL.md").unlink()
 
     res_ag = run_doctor(
         repo_root=repo,
@@ -925,7 +925,7 @@ def test_doctor_global_install_warns_on_partial_skills_or_incomplete_antigravity
     g_ag = next(r for r in res_ag if r.name == "global_install")
     assert g_ag.status == "WARN"
     assert "plugin.json" in g_ag.detail
-    assert "workflow-init" in g_ag.detail
+    assert "steward-init" in g_ag.detail
 
     # 3. OS-native config env var (APPDATA on Windows, XDG_CONFIG_HOME on POSIX)
     #    inside home_xdg agrees between install_global and doctor
@@ -963,7 +963,7 @@ def test_doctor_git_hygiene_supports_monorepo_subdir_and_flags_tracked_or_unigno
     install_global(kit_root=kit, home_dir=home, mode="symlink", install_all=True)
     _add_user_specialist(home)
 
-    # Monorepo with git root at parent and workflow-kit initialized in packages/app
+    # Monorepo with git root at parent and stewardkit initialized in packages/app
     mono = tmp_path / "monorepo"
     app = mono / "packages" / "app"
     app.mkdir(parents=True)
@@ -981,9 +981,9 @@ def test_doctor_git_hygiene_supports_monorepo_subdir_and_flags_tracked_or_unigno
     assert git_sub.status == "PASS"
     assert "feat/subpkg" in git_sub.detail
 
-    # Untracked .workflow-kit.local.toml that is NOT in .gitignore -> WARN
+    # Untracked .stewardkit.local.toml that is NOT in .gitignore -> WARN
     local_cfg = app / LOCAL_CONFIG_FILENAME
-    local_cfg.write_text("[workflow_kit.hygiene]\nmin_free_disk_gb = 0.0\n", encoding="utf-8")
+    local_cfg.write_text("[stewardkit.hygiene]\nmin_free_disk_gb = 0.0\n", encoding="utf-8")
     res_unignored = run_doctor(
         repo_root=app,
         home_dir=home,
@@ -994,9 +994,9 @@ def test_doctor_git_hygiene_supports_monorepo_subdir_and_flags_tracked_or_unigno
     assert git_warn.status == "WARN"
     assert ".gitignore" in git_warn.detail
 
-    # Committing .workflow-kit.local.toml into HEAD -> FAIL
+    # Committing .stewardkit.local.toml into HEAD -> FAIL
     subprocess.run(
-        ["git", "-C", str(mono), "add", "-f", "packages/app/.workflow-kit.local.toml"],
+        ["git", "-C", str(mono), "add", "-f", "packages/app/.stewardkit.local.toml"],
         check=True,
         capture_output=True,
     )
@@ -1017,7 +1017,7 @@ def test_doctor_git_hygiene_supports_monorepo_subdir_and_flags_tracked_or_unigno
 
     # Untracking via `git rm --cached` + adding to .gitignore restores PASS
     subprocess.run(
-        ["git", "-C", str(mono), "rm", "--cached", "packages/app/.workflow-kit.local.toml"],
+        ["git", "-C", str(mono), "rm", "--cached", "packages/app/.stewardkit.local.toml"],
         check=True,
         capture_output=True,
     )
@@ -1041,7 +1041,7 @@ def test_doctor_warns_on_newer_schema_version_and_supports_tests_doc_directory(
     cfg_path = repo / CONFIG_FILENAME
     cfg_path.write_text(
         cfg_path.read_text(encoding="utf-8").replace("schema_version = 1", "schema_version = 2")
-        + '\n[workflow_kit.future_feature]\nenabled = true\n',
+        + '\n[stewardkit.future_feature]\nenabled = true\n',
         encoding="utf-8",
     )
     res_future = run_doctor(
@@ -1226,7 +1226,7 @@ def test_doctor_fails_closed_on_nonexistent_file_and_dangling_symlink_repo(
     with pytest.raises(ConfigError, match="does not exist"):
         run_doctor(repo_root=dangling, home_dir=home)
 
-    # 2. CLI `workflow-kit doctor <path> --json` exits 1 with valid JSON {"ok": false, "error": ...}
+    # 2. CLI `stewardkit doctor <path> --json` exits 1 with valid JSON {"ok": false, "error": ...}
     for bad_target in (missing_dir, dangling):
         capsys.readouterr()
         assert main(["doctor", str(bad_target), "--home", str(home), "--json"]) == 1

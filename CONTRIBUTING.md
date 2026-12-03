@@ -1,6 +1,6 @@
-# Contributing to Agent Workflow Kit
+# Contributing to StewardKit
 
-Thank you for your interest in contributing to `agent-workflow-kit`. This repository dogfoods its own strict workflow rules defined in [`.workflow-kit.toml`](.workflow-kit.toml) and [`AGENTS.md`](AGENTS.md).
+Thank you for your interest in contributing to `stewardkit`. This repository dogfoods its own strict workflow rules defined in [`.stewardkit.toml`](.stewardkit.toml) and [`AGENTS.md`](AGENTS.md).
 
 ## Prerequisites
 
@@ -11,8 +11,8 @@ Thank you for your interest in contributing to `agent-workflow-kit`. This reposi
 ## Development Setup
 
 ```bash
-git clone https://github.com/mitchell-abbott/agent-workflow-kit.git
-cd agent-workflow-kit
+git clone https://github.com/mitchell-abbott/stewardkit.git
+cd stewardkit
 uv sync --dev
 ```
 
@@ -40,13 +40,13 @@ Run all checks locally before opening a pull request or running a review sweep:
 uv run pytest
 
 # Verify 1:1 parity between tests/ and docs/tests.md (including doc-reader checks)
-uv run workflow-kit check-tests
+uv run stewardkit check-tests
 
 # Verify managed harness rule blocks have zero drift
-uv run workflow-kit sync --check
+uv run stewardkit sync --check
 
 # Run full environment, manifest, sync, git hygiene, and parity diagnostics
-uv run workflow-kit doctor
+uv run stewardkit doctor
 ```
 
 You can also enable the bundled [`pre-commit`](https://pre-commit.com/) hooks from [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) to run `sync --check`, `check-tests`, and `doctor` automatically before commits.
@@ -55,4 +55,4 @@ You can also enable the bundled [`pre-commit`](https://pre-commit.com/) hooks fr
 
 - Keep pull requests focused on a single feature, fix, or refactor.
 - Complete a diff-scoped read-only review sweep (fixing any kept findings by class with regression tests) before merging.
-- Never commit `.env`, `.workflow-kit.local.toml`, local databases, or private keys.
+- Never commit `.env`, `.stewardkit.local.toml`, local databases, or private keys.
