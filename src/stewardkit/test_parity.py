@@ -11,7 +11,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 
-from workflow_kit.config import (
+from stewardkit.config import (
     ConfigError,
     _is_anchored_path,
     assert_contained_path,

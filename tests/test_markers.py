@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from workflow_kit.markers import (
+from stewardkit.markers import (
     END_MARKER,
     START_MARKER,
     MarkerError,
@@ -146,7 +146,7 @@ def test_remove_managed_block_strips_block_preserving_surrounding_eol_and_handle
 def test_markers_ignore_inline_prose_and_fenced_code_blocks() -> None:
     prose_and_fences = (
         "# Repo Docs\n\n"
-        f"Workflow kit wraps blocks between `{START_MARKER}` and `{END_MARKER}` inline.\n\n"
+        f"StewardKit wraps blocks between `{START_MARKER}` and `{END_MARKER}` inline.\n\n"
         "```markdown\n"
         f"{START_MARKER}\n"
         "example inside backtick fence\n"

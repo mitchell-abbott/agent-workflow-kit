@@ -1,4 +1,4 @@
-"""Configuration loading, validation, and serialization for `.workflow-kit.toml`."""
+"""Configuration loading, validation, and serialization for `.stewardkit.toml`."""
 
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ import tomllib
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-CONFIG_FILENAME = ".workflow-kit.toml"
-LOCAL_CONFIG_FILENAME = ".workflow-kit.local.toml"
+CONFIG_FILENAME = ".stewardkit.toml"
+LOCAL_CONFIG_FILENAME = ".stewardkit.local.toml"
 USER_CONFIG_FILENAME = "config.toml"
 CURRENT_SCHEMA_VERSION = 1
 
@@ -90,8 +90,8 @@ DEFAULT_BLOCKED_STAGED_GLOBS: tuple[str, ...] = (
 )
 DEFAULT_SPECIALIST_CATALOG = "https://github.com/msitarzewski/agency-agents"
 
-_ROOT_KEYS = frozenset({"workflow_kit"})
-_WORKFLOW_KIT_KEYS = frozenset(
+_ROOT_KEYS = frozenset({"stewardkit"})
+_STEWARDKIT_KEYS = frozenset(
     {
         "schema_version",
         "profile",
@@ -134,7 +134,7 @@ _DOCS_KEYS = frozenset(
 )
 _TESTS_KEYS = frozenset({"roots", "check_doc_readers", "ignore_globs"})
 
-LOCAL_ALLOWED_WORKFLOW_KIT_KEYS = frozenset(
+LOCAL_ALLOWED_STEWARDKIT_KEYS = frozenset(
     {"orchestration_mode", "recommended_specialist_catalog"}
 )
 LOCAL_ALLOWED_TABLES = frozenset({"docs", "hygiene"})
@@ -143,16 +143,16 @@ LOCAL_ALLOWED_HYGIENE_KEYS = frozenset(
     {"min_free_disk_gb", "disk_check_path", "allow_overnight_loops"}
 )
 _LOCAL_LOCKED_TABLES = frozenset({"bar", "git", "tests"})
-_LOCAL_LOCKED_WORKFLOW_KIT_KEYS = (
-    _WORKFLOW_KIT_KEYS
-    - LOCAL_ALLOWED_WORKFLOW_KIT_KEYS
+_LOCAL_LOCKED_STEWARDKIT_KEYS = (
+    _STEWARDKIT_KEYS
+    - LOCAL_ALLOWED_STEWARDKIT_KEYS
     - LOCAL_ALLOWED_TABLES
     - _LOCAL_LOCKED_TABLES
 )
 _LOCAL_LOCKED_DOCS_KEYS = _DOCS_KEYS - LOCAL_ALLOWED_DOCS_KEYS
 _LOCAL_LOCKED_HYGIENE_KEYS = _HYGIENE_KEYS - LOCAL_ALLOWED_HYGIENE_KEYS
 
-USER_ALLOWED_WORKFLOW_KIT_KEYS = frozenset(
+USER_ALLOWED_STEWARDKIT_KEYS = frozenset(
     {
         "schema_version",
         "profile",
@@ -176,13 +176,13 @@ USER_ALLOWED_HYGIENE_KEYS = frozenset(
 USER_ALLOWED_DOCS_KEYS = frozenset({"timezone", "clock_format"})
 USER_ALLOWED_PROJECTLESS_KEYS = frozenset({"state_mode", "exclude_paths"})
 
-_USER_REPO_ONLY_WORKFLOW_KIT_KEYS = _WORKFLOW_KIT_KEYS - USER_ALLOWED_WORKFLOW_KIT_KEYS
+_USER_REPO_ONLY_STEWARDKIT_KEYS = _STEWARDKIT_KEYS - USER_ALLOWED_STEWARDKIT_KEYS
 _USER_REPO_ONLY_GIT_KEYS = _GIT_KEYS - USER_ALLOWED_GIT_KEYS
 _USER_REPO_ONLY_DOCS_KEYS = _DOCS_KEYS - USER_ALLOWED_DOCS_KEYS
 
 
 class ConfigError(ValueError):
-    """Raised when `.workflow-kit.toml` is missing, malformed, or invalid."""
+    """Raised when `.stewardkit.toml` is missing, malformed, or invalid."""
 
 
 _MAX_SYMLINK_HOPS = 40
@@ -378,12 +378,12 @@ def user_config_path(
     env: Mapping[str, str] | None = None,
     platform: str | None = None,
 ) -> Path:
-    """Resolve the cross-OS path to the user-level `workflow-kit` config file.
+    """Resolve the cross-OS path to the user-level `stewardkit` config file.
 
-    - On Windows (`platform == "win32"`): `%APPDATA%/workflow-kit/config.toml` when `%APPDATA%`
-      is set and truly absolute, else `<home>/AppData/Roaming/workflow-kit/config.toml`.
-    - On POSIX (`platform != "win32"`): `$XDG_CONFIG_HOME/workflow-kit/config.toml` when
-      `$XDG_CONFIG_HOME` is set and absolute, else `<home>/.config/workflow-kit/config.toml`.
+    - On Windows (`platform == "win32"`): `%APPDATA%/stewardkit/config.toml` when `%APPDATA%`
+      is set and truly absolute, else `<home>/AppData/Roaming/stewardkit/config.toml`.
+    - On POSIX (`platform != "win32"`): `$XDG_CONFIG_HOME/stewardkit/config.toml` when
+      `$XDG_CONFIG_HOME` is set and absolute, else `<home>/.config/stewardkit/config.toml`.
     - When a custom `home` override is passed and `env is None`, ambient host env vars outside
       `home` are ignored so sandboxed `--home` calls never escape `home`.
     """
@@ -397,8 +397,8 @@ def user_config_path(
             if not _is_contained_in_home(appdata, home_path):
                 use_appdata = False
         if use_appdata:
-            return Path(appdata) / "workflow-kit" / USER_CONFIG_FILENAME
-        return home_path / "AppData" / "Roaming" / "workflow-kit" / USER_CONFIG_FILENAME
+            return Path(appdata) / "stewardkit" / USER_CONFIG_FILENAME
+        return home_path / "AppData" / "Roaming" / "stewardkit" / USER_CONFIG_FILENAME
 
     xdg = environ.get("XDG_CONFIG_HOME", "").strip()
     use_xdg = bool(xdg) and "\x00" not in xdg and Path(xdg).is_absolute()
@@ -406,8 +406,8 @@ def user_config_path(
         if not _is_contained_in_home(xdg, home_path):
             use_xdg = False
     if use_xdg:
-        return Path(xdg) / "workflow-kit" / USER_CONFIG_FILENAME
-    return home_path / ".config" / "workflow-kit" / USER_CONFIG_FILENAME
+        return Path(xdg) / "stewardkit" / USER_CONFIG_FILENAME
+    return home_path / ".config" / "stewardkit" / USER_CONFIG_FILENAME
 
 
 def external_state_dir(
@@ -431,9 +431,9 @@ def external_state_dir(
             if not _is_contained_in_home(local_appdata, home_path):
                 use_local = False
         if use_local:
-            base = Path(local_appdata) / "workflow-kit" / "repos"
+            base = Path(local_appdata) / "stewardkit" / "repos"
         else:
-            base = home_path / "AppData" / "Local" / "workflow-kit" / "repos"
+            base = home_path / "AppData" / "Local" / "stewardkit" / "repos"
     else:
         xdg_state = environ.get("XDG_STATE_HOME", "").strip()
         use_xdg = bool(xdg_state) and "\x00" not in xdg_state and Path(xdg_state).is_absolute()
@@ -441,9 +441,9 @@ def external_state_dir(
             if not _is_contained_in_home(xdg_state, home_path):
                 use_xdg = False
         if use_xdg:
-            base = Path(xdg_state) / "workflow-kit" / "repos"
+            base = Path(xdg_state) / "stewardkit" / "repos"
         else:
-            base = home_path / ".local" / "state" / "workflow-kit" / "repos"
+            base = home_path / ".local" / "state" / "stewardkit" / "repos"
 
     try:
         resolved_repo = resolve_path_strict_cycles(Path(repo_root).expanduser())
@@ -754,7 +754,7 @@ def _validate_timezone(value: Any) -> str:
 
 @dataclass
 class GitConfig:
-    """Git branch, delivery, merge, and staging hygiene rules (`[workflow_kit.git]`)."""
+    """Git branch, delivery, merge, and staging hygiene rules (`[stewardkit.git]`)."""
 
     default_branch: str = "main"
     delivery_mode: str = "pull-request"
@@ -790,7 +790,7 @@ class GitConfig:
 
 @dataclass
 class HygieneConfig:
-    """Disk space and loop/check-in guardrails (`[workflow_kit.hygiene]`)."""
+    """Disk space and loop/check-in guardrails (`[stewardkit.hygiene]`)."""
 
     min_free_disk_gb: float = 5.0
     disk_check_path: str = ""
@@ -829,7 +829,7 @@ class HygieneConfig:
 
 @dataclass
 class BarConfig:
-    """Review bar and file-protection policies (`[workflow_kit.bar]`)."""
+    """Review bar and file-protection policies (`[stewardkit.bar]`)."""
 
     real_cases_only: bool = False
     no_test_figures_in_docs: bool = True
@@ -862,7 +862,7 @@ class BarConfig:
 
 @dataclass
 class DocsConfig:
-    """Repo documentation paths and timestamp formatting (`[workflow_kit.docs]`)."""
+    """Repo documentation paths and timestamp formatting (`[stewardkit.docs]`)."""
 
     intent: str = "docs/intent.md"
     how_it_works: str = "docs/how-it-works.md"
@@ -900,7 +900,7 @@ class DocsConfig:
 
 @dataclass
 class TestsConfig:
-    """Test discovery roots and parity options (`[workflow_kit.tests]`)."""
+    """Test discovery roots and parity options (`[stewardkit.tests]`)."""
 
     __test__ = False
 
@@ -952,7 +952,7 @@ def _expand_exclude_entry(entry: str, home_dir: Path | None) -> Path | None:
 
 @dataclass
 class ProjectlessConfig:
-    """User-level Global Mode settings (`[workflow_kit.projectless]`)."""
+    """User-level Global Mode settings (`[stewardkit.projectless]`)."""
 
     state_mode: str = "chat"
     exclude_paths: list[str] = field(default_factory=list)
@@ -1209,13 +1209,13 @@ def default_config_for_profile(profile: str = "standard") -> WorkflowConfig:
 
 
 def find_repo_root(start: Path) -> Path:
-    """Walk upward from `start` to locate the nearest `.workflow-kit.toml`, stopping at `.git`.
+    """Walk upward from `start` to locate the nearest `.stewardkit.toml`, stopping at `.git`.
 
     If `start` is an existing file, starts from its parent directory. If `start` does not
     exist (or is a dangling non-config symlink), returns `start.resolve()` immediately
     without walking upward so typo paths fail closed instead of targeting a parent repo.
     Never escapes past a git repository boundary (`.git` directory or file). If no
-    `.workflow-kit.toml` is found up to and including the git root (or filesystem root
+    `.stewardkit.toml` is found up to and including the git root (or filesystem root
     when outside git), returns the resolved starting directory unchanged.
     """
     raw = Path(start).expanduser()
@@ -1260,7 +1260,7 @@ def find_repo_root(start: Path) -> Path:
 
 
 def config_path_for(path_or_repo: Path) -> Path:
-    """Resolve a repo directory or explicit file path to the `.workflow-kit.toml` file."""
+    """Resolve a repo directory or explicit file path to the `.stewardkit.toml` file."""
     path = Path(path_or_repo).expanduser()
     if path.name in {CONFIG_FILENAME, LOCAL_CONFIG_FILENAME}:
         return path
@@ -1270,7 +1270,7 @@ def config_path_for(path_or_repo: Path) -> Path:
 
 
 def local_config_path_for(path_or_repo: Path) -> Path:
-    """Resolve a repo directory or explicit config path to its sibling `.workflow-kit.local.toml`."""
+    """Resolve a repo directory or explicit config path to its sibling `.stewardkit.local.toml`."""
     path = Path(path_or_repo).expanduser()
     if path.name == LOCAL_CONFIG_FILENAME:
         return path
@@ -1289,18 +1289,18 @@ def _expect_table(
 ) -> dict[str, Any]:
     raw = parent.get(key, {})
     if not isinstance(raw, dict):
-        raise ConfigError(f"[workflow_kit.{key}] in {cfg_file} must be a table")
+        raise ConfigError(f"[stewardkit.{key}] in {cfg_file} must be a table")
     unknown = sorted(set(raw) - allowed)
     if unknown:
         if allow_unknown:
             if warnings is not None:
                 warnings.append(
-                    f"{cfg_file}: ignoring unknown [workflow_kit.{key}] key(s) for "
+                    f"{cfg_file}: ignoring unknown [stewardkit.{key}] key(s) for "
                     f"schema_version {schema_version}: {', '.join(unknown)}"
                 )
         else:
             raise ConfigError(
-                f"unknown [workflow_kit.{key}] key(s) in {cfg_file}: {', '.join(unknown)}"
+                f"unknown [stewardkit.{key}] key(s) in {cfg_file}: {', '.join(unknown)}"
             )
     return raw
 
@@ -1315,7 +1315,7 @@ def _local_config_present(local_file: Path) -> bool:
 def _load_local_override_tables(
     local_file: Path,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], list[str]]:
-    """Parse and strictly allowlist-validate `.workflow-kit.local.toml` if present."""
+    """Parse and strictly allowlist-validate `.stewardkit.local.toml` if present."""
     raw_local = Path(local_file).expanduser()
     raw_parent = raw_local.parent
     if not raw_parent.exists() and not raw_parent.is_symlink():
@@ -1349,41 +1349,41 @@ def _load_local_override_tables(
     if unknown_root:
         raise ConfigError(
             f"unknown top-level key(s) in {local_file}: {', '.join(unknown_root)} "
-            "(all settings live under [workflow_kit])"
+            "(all settings live under [stewardkit])"
         )
-    if "workflow_kit" not in data:
+    if "stewardkit" not in data:
         return {}, {}, {}, []
 
-    wk = data["workflow_kit"]
+    wk = data["stewardkit"]
     if not isinstance(wk, dict):
-        raise ConfigError(f"[workflow_kit] in {local_file} must be a table")
+        raise ConfigError(f"[stewardkit] in {local_file} must be a table")
 
     locked_tables = sorted(k for k in wk if k in _LOCAL_LOCKED_TABLES)
     if locked_tables:
-        labels = ", ".join(f"[workflow_kit.{t}]" for t in locked_tables)
+        labels = ", ".join(f"[stewardkit.{t}]" for t in locked_tables)
         raise ConfigError(
             f"{labels} in {local_file} is locked to shared {CONFIG_FILENAME} "
             "and cannot be overridden locally"
         )
 
-    locked_wk = sorted(k for k in wk if k in _LOCAL_LOCKED_WORKFLOW_KIT_KEYS)
+    locked_wk = sorted(k for k in wk if k in _LOCAL_LOCKED_STEWARDKIT_KEYS)
     if locked_wk:
         raise ConfigError(
-            f"[workflow_kit] key(s) {', '.join(locked_wk)} in {local_file} are locked to shared "
+            f"[stewardkit] key(s) {', '.join(locked_wk)} in {local_file} are locked to shared "
             f"{CONFIG_FILENAME} and cannot be overridden locally"
         )
 
-    unknown_wk = sorted(set(wk) - _WORKFLOW_KIT_KEYS)
+    unknown_wk = sorted(set(wk) - _STEWARDKIT_KEYS)
     if unknown_wk:
         raise ConfigError(
-            f"unknown [workflow_kit] key(s) in {local_file}: {', '.join(unknown_wk)}"
+            f"unknown [stewardkit] key(s) in {local_file}: {', '.join(unknown_wk)}"
         )
 
     docs_overrides: dict[str, Any] = {}
     if "docs" in wk:
         raw_docs = wk["docs"]
         if not isinstance(raw_docs, dict):
-            raise ConfigError(f"[workflow_kit.docs] in {local_file} must be a table")
+            raise ConfigError(f"[stewardkit.docs] in {local_file} must be a table")
         locked_docs = sorted(k for k in raw_docs if k in _LOCAL_LOCKED_DOCS_KEYS)
         if locked_docs:
             labels = ", ".join(f"docs.{k}" for k in locked_docs)
@@ -1394,7 +1394,7 @@ def _load_local_override_tables(
         unknown_docs = sorted(set(raw_docs) - _DOCS_KEYS)
         if unknown_docs:
             raise ConfigError(
-                f"unknown [workflow_kit.docs] key(s) in {local_file}: {', '.join(unknown_docs)}"
+                f"unknown [stewardkit.docs] key(s) in {local_file}: {', '.join(unknown_docs)}"
             )
         docs_overrides = dict(raw_docs)
 
@@ -1402,7 +1402,7 @@ def _load_local_override_tables(
     if "hygiene" in wk:
         raw_hygiene = wk["hygiene"]
         if not isinstance(raw_hygiene, dict):
-            raise ConfigError(f"[workflow_kit.hygiene] in {local_file} must be a table")
+            raise ConfigError(f"[stewardkit.hygiene] in {local_file} must be a table")
         locked_hygiene = sorted(k for k in raw_hygiene if k in _LOCAL_LOCKED_HYGIENE_KEYS)
         if locked_hygiene:
             labels = ", ".join(f"hygiene.{k}" for k in locked_hygiene)
@@ -1413,13 +1413,13 @@ def _load_local_override_tables(
         unknown_hygiene = sorted(set(raw_hygiene) - _HYGIENE_KEYS)
         if unknown_hygiene:
             raise ConfigError(
-                f"unknown [workflow_kit.hygiene] key(s) in {local_file}: "
+                f"unknown [stewardkit.hygiene] key(s) in {local_file}: "
                 f"{', '.join(unknown_hygiene)}"
             )
         hygiene_overrides = dict(raw_hygiene)
 
     wk_overrides = {
-        k: v for k, v in wk.items() if k in LOCAL_ALLOWED_WORKFLOW_KIT_KEYS
+        k: v for k, v in wk.items() if k in LOCAL_ALLOWED_STEWARDKIT_KEYS
     }
 
     applied: list[str] = []
@@ -1437,7 +1437,7 @@ def _load_local_override_tables(
 
 
 def _apply_local_overrides(base_cfg: WorkflowConfig, local_file: Path) -> WorkflowConfig:
-    """Apply optional `.workflow-kit.local.toml` overrides onto an already-validated config."""
+    """Apply optional `.stewardkit.local.toml` overrides onto an already-validated config."""
     wk_ov, docs_ov, hygiene_ov, applied = _load_local_override_tables(local_file)
     if not applied:
         return base_cfg
@@ -1488,18 +1488,18 @@ def _apply_local_overrides(base_cfg: WorkflowConfig, local_file: Path) -> Workfl
 
 
 def apply_local_overrides(base_cfg: WorkflowConfig, path_or_repo: Path) -> WorkflowConfig:
-    """Apply sibling `.workflow-kit.local.toml` overrides onto a validated `WorkflowConfig`."""
+    """Apply sibling `.stewardkit.local.toml` overrides onto a validated `WorkflowConfig`."""
     return _apply_local_overrides(base_cfg, local_config_path_for(path_or_repo))
 
 
 def validate_local_config(path_or_repo: Path) -> list[str]:
-    """Validate `.workflow-kit.local.toml` (if present) and return active override dotted keys."""
+    """Validate `.stewardkit.local.toml` (if present) and return active override dotted keys."""
     return list(apply_local_overrides(WorkflowConfig(), path_or_repo).local_overrides)
 
 
 @dataclass(frozen=True)
 class UserConfigData:
-    """Validated user-level defaults loaded from `~/.config/workflow-kit/config.toml`."""
+    """Validated user-level defaults loaded from `~/.config/stewardkit/config.toml`."""
 
     path: Path
     schema_version: int
@@ -1594,7 +1594,7 @@ def _inspect_user_config_path(uc_file: Path) -> bool:
             continue
         except OSError as exc:
             # Sandboxed macOS environments (Seatbelt) can return EPERM when lstat walks
-            # above an absent `workflow-kit/` dir onto a protected ancestor like `~/.config`.
+            # above an absent `stewardkit/` dir onto a protected ancestor like `~/.config`.
             if cur != uc_file.parent and exc.errno == errno.EPERM:
                 return False
             raise ConfigError(
@@ -1649,7 +1649,7 @@ def load_user_config_data(
     if not isinstance(data, dict):
         raise ConfigError(f"{uc_file} must decode to a TOML table")
 
-    wk_candidate = data.get("workflow_kit")
+    wk_candidate = data.get("stewardkit")
     if isinstance(wk_candidate, dict):
         schema_version = _validate_schema_version(
             wk_candidate.get("schema_version", CURRENT_SCHEMA_VERSION)
@@ -1662,7 +1662,7 @@ def load_user_config_data(
         warnings.append(
             f"{uc_file}: schema_version = {schema_version} is newer than supported "
             f"version {CURRENT_SCHEMA_VERSION}; unknown keys/tables will be ignored "
-            "(upgrade agent-workflow-kit to use newer features)"
+            "(upgrade stewardkit to use newer features)"
         )
 
     unknown_root = sorted(set(data) - _ROOT_KEYS)
@@ -1675,10 +1675,10 @@ def load_user_config_data(
         else:
             raise ConfigError(
                 f"unknown top-level key(s) in {uc_file}: {', '.join(unknown_root)} "
-                "(all settings live under [workflow_kit])"
+                "(all settings live under [stewardkit])"
             )
 
-    if "workflow_kit" not in data:
+    if "stewardkit" not in data:
         return UserConfigData(
             path=uc_file,
             schema_version=schema_version,
@@ -1691,14 +1691,14 @@ def load_user_config_data(
             warnings=warnings,
         )
 
-    wk = data["workflow_kit"]
+    wk = data["stewardkit"]
     if not isinstance(wk, dict):
-        raise ConfigError(f"[workflow_kit] in {uc_file} must be a table")
+        raise ConfigError(f"[stewardkit] in {uc_file} must be a table")
     _check_user_table_keys(
         wk,
-        "[workflow_kit]",
-        USER_ALLOWED_WORKFLOW_KIT_KEYS,
-        _USER_REPO_ONLY_WORKFLOW_KIT_KEYS,
+        "[stewardkit]",
+        USER_ALLOWED_STEWARDKIT_KEYS,
+        _USER_REPO_ONLY_STEWARDKIT_KEYS,
         uc_file,
         is_newer_schema=is_newer_schema,
         warnings=warnings,
@@ -1707,10 +1707,10 @@ def load_user_config_data(
 
     git_raw = wk.get("git", {})
     if not isinstance(git_raw, dict):
-        raise ConfigError(f"[workflow_kit.git] in {uc_file} must be a table")
+        raise ConfigError(f"[stewardkit.git] in {uc_file} must be a table")
     _check_user_table_keys(
         git_raw,
-        "[workflow_kit.git]",
+        "[stewardkit.git]",
         USER_ALLOWED_GIT_KEYS,
         _USER_REPO_ONLY_GIT_KEYS,
         uc_file,
@@ -1731,10 +1731,10 @@ def load_user_config_data(
 
     docs_raw = wk.get("docs", {})
     if not isinstance(docs_raw, dict):
-        raise ConfigError(f"[workflow_kit.docs] in {uc_file} must be a table")
+        raise ConfigError(f"[stewardkit.docs] in {uc_file} must be a table")
     _check_user_table_keys(
         docs_raw,
-        "[workflow_kit.docs]",
+        "[stewardkit.docs]",
         USER_ALLOWED_DOCS_KEYS,
         _USER_REPO_ONLY_DOCS_KEYS,
         uc_file,
@@ -1899,11 +1899,11 @@ def dump_user_config(
     )
 
     lines: list[str] = [
-        "# User-level defaults for agent-workflow-kit.",
-        "# Applies automatically in repos without .workflow-kit.toml (Global Mode),",
-        "# and provides personal/machine fallbacks in repos with .workflow-kit.toml.",
+        "# User-level defaults for stewardkit.",
+        "# Applies automatically in repos without .stewardkit.toml (Global Mode),",
+        "# and provides personal/machine fallbacks in repos with .stewardkit.toml.",
         "",
-        "[workflow_kit]",
+        "[stewardkit]",
         f"schema_version = {validated_sv}",
         f"profile = {_toml_str(validated_profile)}",
     ]
@@ -1915,7 +1915,7 @@ def dump_user_config(
         )
 
     if delivery_mode is not None or blocked_staged_globs is not None:
-        lines.extend(["", "[workflow_kit.git]"])
+        lines.extend(["", "[stewardkit.git]"])
         if delivery_mode is not None:
             lines.append(f"delivery_mode = {_toml_str(git_checked.delivery_mode)}")
         if blocked_staged_globs is not None:
@@ -1926,7 +1926,7 @@ def dump_user_config(
     lines.extend(
         [
             "",
-            "[workflow_kit.hygiene]",
+            "[stewardkit.hygiene]",
             f"min_free_disk_gb = {_toml_float(hygiene_checked.min_free_disk_gb)}",
         ]
     )
@@ -1944,11 +1944,11 @@ def dump_user_config(
     lines.extend(
         [
             "",
-            "[workflow_kit.docs]",
+            "[stewardkit.docs]",
             f"timezone = {_toml_str(docs_checked.timezone)}",
             f"clock_format = {_toml_str(docs_checked.clock_format)}",
             "",
-            "[workflow_kit.projectless]",
+            "[stewardkit.projectless]",
             f"state_mode = {_toml_str(proj_checked.state_mode)}",
             f"exclude_paths = {_toml_str_list(proj_checked.exclude_paths)}",
             "",
@@ -2208,16 +2208,16 @@ def resolve_config_with_sources(
 ) -> tuple[WorkflowConfig, dict[str, str]]:
     """Resolve effective config across Project, Global, and Excluded modes with provenance.
 
-    4-layer precedence in Project Mode (`.workflow-kit.toml` present):
+    4-layer precedence in Project Mode (`.stewardkit.toml` present):
     1. `PROFILE_DEFAULTS[shared_profile]` (`"profile"` / `"default"`)
     2. User-level config (`"user"`, 7 personal/machine allowlisted keys only where unset in shared)
-    3. Explicit shared `.workflow-kit.toml` keys (`"shared"`)
-    4. Optional `.workflow-kit.local.toml` (`"local"`, 7-key allowlist)
+    3. Explicit shared `.stewardkit.toml` keys (`"shared"`)
+    4. Optional `.stewardkit.local.toml` (`"local"`, 7-key allowlist)
 
-    Automatic Global / Excluded Mode (existing directory with no `.workflow-kit.toml`):
+    Automatic Global / Excluded Mode (existing directory with no `.stewardkit.toml`):
     1. `PROFILE_DEFAULTS[user_profile]` (`"profile"` / `"default"`, default `"standard"`)
     2. Full user-level config defaults (`"user"`)
-    4. Optional `.workflow-kit.local.toml` (`"local"`, 7-key allowlist)
+    4. Optional `.stewardkit.local.toml` (`"local"`, 7-key allowlist)
     """
     raw_in = Path(path_or_repo).expanduser()
     explicit_toml = _is_explicit_toml_path(raw_in)
@@ -2282,7 +2282,7 @@ def resolve_config_with_sources(
     if not isinstance(data, dict):
         raise ConfigError(f"{cfg_file} must decode to a TOML table")
 
-    wk_candidate = data.get("workflow_kit")
+    wk_candidate = data.get("stewardkit")
     if isinstance(wk_candidate, dict):
         schema_version = _validate_schema_version(
             wk_candidate.get("schema_version", CURRENT_SCHEMA_VERSION)
@@ -2295,7 +2295,7 @@ def resolve_config_with_sources(
         config_warnings.append(
             f"{cfg_file}: schema_version = {schema_version} is newer than supported "
             f"version {CURRENT_SCHEMA_VERSION}; unknown keys/tables will be ignored "
-            "(upgrade agent-workflow-kit to use newer features)"
+            "(upgrade stewardkit to use newer features)"
         )
 
     unknown_root = sorted(set(data) - _ROOT_KEYS)
@@ -2308,24 +2308,24 @@ def resolve_config_with_sources(
         else:
             raise ConfigError(
                 f"unknown top-level key(s) in {cfg_file}: {', '.join(unknown_root)} "
-                "(all settings live under [workflow_kit])"
+                "(all settings live under [stewardkit])"
             )
-    if "workflow_kit" not in data:
-        raise ConfigError(f"missing required [workflow_kit] table in {cfg_file}")
+    if "stewardkit" not in data:
+        raise ConfigError(f"missing required [stewardkit] table in {cfg_file}")
 
-    wk = data["workflow_kit"]
+    wk = data["stewardkit"]
     if not isinstance(wk, dict):
-        raise ConfigError(f"[workflow_kit] in {cfg_file} must be a table")
-    unknown_wk = sorted(set(wk) - _WORKFLOW_KIT_KEYS)
+        raise ConfigError(f"[stewardkit] in {cfg_file} must be a table")
+    unknown_wk = sorted(set(wk) - _STEWARDKIT_KEYS)
     if unknown_wk:
         if is_newer_schema:
             config_warnings.append(
-                f"{cfg_file}: ignoring unknown [workflow_kit] key(s) for schema_version "
+                f"{cfg_file}: ignoring unknown [stewardkit] key(s) for schema_version "
                 f"{schema_version}: {', '.join(unknown_wk)}"
             )
         else:
             raise ConfigError(
-                f"unknown [workflow_kit] key(s) in {cfg_file}: {', '.join(unknown_wk)}"
+                f"unknown [stewardkit] key(s) in {cfg_file}: {', '.join(unknown_wk)}"
             )
 
     profile = _validate_profile(wk.get("profile", "standard"))
@@ -2684,7 +2684,7 @@ def _toml_str_list(values: list[str]) -> str:
 
 
 def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
-    """Serialize a `WorkflowConfig` to canonical TOML under `[workflow_kit]`.
+    """Serialize a `WorkflowConfig` to canonical TOML under `[stewardkit]`.
 
     When `full=False` (default), profile-governed keys matching `PROFILE_DEFAULTS[cfg.profile]`
     are omitted so editing `profile` switches them automatically. Pass `full=True` to emit
@@ -2693,9 +2693,9 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
     pdef = PROFILE_DEFAULTS[cfg.profile]
 
     lines: list[str] = [
-        "# Managed by agent-workflow-kit. Edit settings here and run `workflow-kit sync`.",
+        "# Managed by stewardkit. Edit settings here and run `stewardkit sync`.",
         "",
-        "[workflow_kit]",
+        "[stewardkit]",
         f"schema_version = {cfg.schema_version}",
         f"profile = {_toml_str(cfg.profile)}",
     ]
@@ -2710,7 +2710,7 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
             f"skills_mode = {_toml_str(cfg.skills_mode)}",
             f"recommended_specialist_catalog = {_toml_str(cfg.recommended_specialist_catalog)}",
             "",
-            "[workflow_kit.git]",
+            "[stewardkit.git]",
             f"default_branch = {_toml_str(cfg.git.default_branch)}",
         ]
     )
@@ -2721,7 +2721,7 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
             f"merge_strategy = {_toml_str(cfg.git.merge_strategy)}",
             f"blocked_staged_globs = {_toml_str_list(cfg.git.blocked_staged_globs)}",
             "",
-            "[workflow_kit.hygiene]",
+            "[stewardkit.hygiene]",
             f"min_free_disk_gb = {_toml_float(cfg.hygiene.min_free_disk_gb)}",
             f"disk_check_path = {_toml_str(cfg.hygiene.disk_check_path)}",
         ]
@@ -2733,7 +2733,7 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
         lines.append(f"max_followups_before_checkin = {cfg.hygiene.max_followups_before_checkin}")
     if full or cfg.hygiene.allow_overnight_loops != pdef["hygiene.allow_overnight_loops"]:
         lines.append(f"allow_overnight_loops = {_toml_bool(cfg.hygiene.allow_overnight_loops)}")
-    lines.extend(["", "[workflow_kit.bar]"])
+    lines.extend(["", "[stewardkit.bar]"])
     if full or cfg.bar.real_cases_only != pdef["bar.real_cases_only"]:
         lines.append(f"real_cases_only = {_toml_bool(cfg.bar.real_cases_only)}")
     if full or cfg.bar.no_test_figures_in_docs != pdef["bar.no_test_figures_in_docs"]:
@@ -2747,7 +2747,7 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
             f"protected_files = {_toml_str_list(cfg.bar.protected_files)}",
             f"exempt_review_files = {_toml_str_list(cfg.bar.exempt_review_files)}",
             "",
-            "[workflow_kit.docs]",
+            "[stewardkit.docs]",
             f"intent = {_toml_str(cfg.docs.intent)}",
             f"how_it_works = {_toml_str(cfg.docs.how_it_works)}",
             f"tests = {_toml_str(cfg.docs.tests)}",
@@ -2756,7 +2756,7 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
             f"timezone = {_toml_str(cfg.docs.timezone)}",
             f"clock_format = {_toml_str(cfg.docs.clock_format)}",
             "",
-            "[workflow_kit.tests]",
+            "[stewardkit.tests]",
             f"roots = {_toml_str_list(cfg.tests.roots)}",
             f"check_doc_readers = {_toml_bool(cfg.tests.check_doc_readers)}",
             f"ignore_globs = {_toml_str_list(cfg.tests.ignore_globs)}",
@@ -2770,7 +2770,7 @@ render_config_toml = dump_config
 
 
 def write_config(repo_root: Path, cfg: WorkflowConfig, *, full: bool = False) -> Path:
-    """Atomically write `.workflow-kit.toml` inside `repo_root` and return its path."""
+    """Atomically write `.stewardkit.toml` inside `repo_root` and return its path."""
     raw_root = Path(repo_root).expanduser()
     raw_root.mkdir(parents=True, exist_ok=True)
     try:

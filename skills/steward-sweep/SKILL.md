@@ -1,5 +1,5 @@
 ---
-name: workflow-sweep
+name: steward-sweep
 description: >-
   Executes the pre-delivery review sweep: checkpoint commit, diff-scoped frozen
   read-only review, independent triage, all-inclusive class fixes, fresh
@@ -11,23 +11,23 @@ description: >-
 
 ## When to use
 
-Run before delivering **any** feature, fix, or refactor branch onto `git.default_branch`. Never open a final ready-to-merge PR or merge until a frozen read-only sweep clears with zero open kept findings and zero pending owner calls. Read `.workflow-kit.toml` (and valid user/local overrides) first.
-- **Automatic Global Mode (no `.workflow-kit.toml`):** Infer the default branch via `origin/HEAD` -> `main`/`master`, skip git branch/merge steps in non-git folders, keep findings/nits in chat (or the external per-repo state dir when `projectless.state_mode = "external"`) without creating repo docs, and run `workflow-kit check-tests --doc-readers-only` (works without `docs/tests.md`). Stay silent when `mode = "excluded"`.
+Run before delivering **any** feature, fix, or refactor branch onto `git.default_branch`. Never open a final ready-to-merge PR or merge until a frozen read-only sweep clears with zero open kept findings and zero pending owner calls. Read `.stewardkit.toml` (and valid user/local overrides) first.
+- **Automatic Global Mode (no `.stewardkit.toml`):** Infer the default branch via `origin/HEAD` -> `main`/`master`, skip git branch/merge steps in non-git folders, keep findings/nits in chat (or the external per-repo state dir when `projectless.state_mode = "external"`) without creating repo docs, and run `stewardkit check-tests --doc-readers-only` (works without `docs/tests.md`). Stay silent when `mode = "excluded"`.
 
-Related skills: `workflow-orchestrate` (orchestration, coherence, hygiene), `workflow-intent-bar` (The Bar, nits, `real_cases_only`, parity), `workflow-init` (profiles & config).
+Related skills: `steward-orchestrate` (orchestration, coherence, hygiene), `steward-intent-bar` (The Bar, nits, `real_cases_only`, parity), `steward-init` (profiles & config).
 
 ## Procedure
 
 ### 1. Pre-Sweep Gate, Profile Ceremony, & Checkpoint
 
-Scale ceremony to `[workflow_kit].profile`:
+Scale ceremony to `[stewardkit].profile`:
 - **`light`:** streamlined single-pass diff review — skip `docs/findings.md` and `docs/nits/` ceremony, fix Bar issues, verify tests, deliver per `git.delivery_mode` (default `direct-merge`).
 - **`standard`** (default): frozen diff review, triage, class fixes, fresh re-review, `docs.findings` + categorized nits, `pull-request`, opt-in parity.
-- **`strict`:** full subagent review, independent triage, fresh re-reviewers, `workflow-kit check-tests` required, `pull-request` (unless overridden).
+- **`strict`:** full subagent review, independent triage, fresh re-reviewers, `stewardkit check-tests` required, `pull-request` (unless overridden).
 
 Pre-flight:
 1. Check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`).
-2. Run tests under `tests.roots` (honoring `tests.ignore_globs`), plus `workflow-kit check-tests` when `bar.require_tests_doc_parity = true`.
+2. Run tests under `tests.roots` (honoring `tests.ignore_globs`), plus `stewardkit check-tests` when `bar.require_tests_doc_parity = true`.
 3. **Checkpoint commit & push** (via git specialist when delegating): commit branch changes with zero `git.blocked_staged_globs` staged; check `git remote` and push to `origin` only if configured (never force-push; skip pushes cleanly in local-only repos).
 
 ### 2. Frozen Diff-Scoped Read-Only Review
@@ -48,8 +48,8 @@ After all reviewers finish:
 
 If kept findings exist:
 1. **Fix all kept findings together in one round** — never one-by-one. Check repeats first in `docs.findings` and fix the underlying class across the diff.
-2. **Run coherence check** (`workflow-orchestrate`); settle same-spot conflicts upfront and log under **"Same-spot choices"** in `docs.how_it_works`.
-3. **Write failing unit tests first** for the full failure class under `tests.roots`, fix the class, update `docs.tests` + run `workflow-kit check-tests` when parity is enabled.
+2. **Run coherence check** (`steward-orchestrate`); settle same-spot conflicts upfront and log under **"Same-spot choices"** in `docs.how_it_works`.
+3. **Write failing unit tests first** for the full failure class under `tests.roots`, fix the class, update `docs.tests` + run `stewardkit check-tests` when parity is enabled.
 4. **Never punt re-review findings** — fix them in the same round. Commit (push if `git remote` lists `origin`) before re-review.
 
 ### 5. Fresh Re-Review & Zero-Change Exit
@@ -83,7 +83,7 @@ Once clean with zero open owner calls:
 ## Verification
 
 1. Final frozen review reports **0 new kept findings** and zero open owner calls.
-2. Tests pass under `tests.roots` (and `workflow-kit check-tests` passes when parity is enabled).
+2. Tests pass under `tests.roots` (and `stewardkit check-tests` passes when parity is enabled).
 3. `docs.findings` is updated and committed (unless `light`), with nits only under `<nits_dir>/<category>.md`.
 4. Delivery matches `git.delivery_mode` and `git.merge_strategy` with `git remote` guards honored and zero force-pushes.
 5. Scratchpad copies, `--basetemp`, and `pytest-of-*` dirs are deleted and free disk meets `hygiene.min_free_disk_gb` (`> 0`).

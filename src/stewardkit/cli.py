@@ -1,4 +1,4 @@
-"""Command-line interface for `agent-workflow-kit`."""
+"""Command-line interface for `stewardkit`."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 import sys
 from typing import Any
 
-from workflow_kit import __version__
-from workflow_kit.config import (
+from stewardkit import __version__
+from stewardkit.config import (
     CONFIG_FILENAME,
     DEFAULT_SPECIALIST_CATALOG,
     LOCAL_CONFIG_FILENAME,
@@ -33,17 +33,17 @@ from workflow_kit.config import (
     user_config_path,
     write_user_config,
 )
-from workflow_kit.doctor import has_failures, run_doctor
-from workflow_kit.harnesses import HARNESS_SPECS, resolve_harness_paths
-from workflow_kit.installer import (
+from stewardkit.doctor import has_failures, run_doctor
+from stewardkit.harnesses import HARNESS_SPECS, resolve_harness_paths
+from stewardkit.installer import (
     find_kit_root,
     init_repo,
     install_global,
     sync_repo,
     uninstall_repo,
 )
-from workflow_kit.markers import MarkerError
-from workflow_kit.test_parity import check_tests_parity, find_doc_reader_tests
+from stewardkit.markers import MarkerError
+from stewardkit.test_parity import check_tests_parity, find_doc_reader_tests
 
 
 def _flatten_csv(values: Sequence[str] | None) -> list[str] | None:
@@ -102,7 +102,7 @@ def _cmd_install_global(args: argparse.Namespace) -> int:
                 if installed_plugin.is_dir():
                     kit_root = resolve_path_strict_cycles(installed_plugin)
                 else:
-                    kit_root = home_dir / ".agent-workflow-kit-uninstall-noop"
+                    kit_root = home_dir / ".stewardkit-uninstall-noop"
         harnesses = _flatten_csv(args.harnesses)
         actions = install_global(
             kit_root=kit_root,
@@ -647,7 +647,7 @@ def _cmd_user_config_show(args: argparse.Namespace) -> int:
                 (
                     "PASS",
                     "user-config",
-                    f"no user config at {target} (run `workflow-kit user-config init`)",
+                    f"no user config at {target} (run `stewardkit user-config init`)",
                 )
             ]
         )
@@ -718,7 +718,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="workflow-kit",
+        prog="stewardkit",
         description="Multi-harness workflow orchestration, sweep, and test-parity toolkit.",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -727,9 +727,9 @@ def build_parser() -> argparse.ArgumentParser:
     # install-global
     p_inst = sub.add_parser(
         "install-global",
-        help="Install or uninstall workflow-kit globally across coding harnesses.",
+        help="Install or uninstall stewardkit globally across coding harnesses.",
     )
-    p_inst.add_argument("--kit-root", help="Path to agent-workflow-kit repo root.")
+    p_inst.add_argument("--kit-root", help="Path to stewardkit repo root.")
     p_inst.add_argument("--home", help="Override user home directory (useful for testing).")
     p_inst.add_argument(
         "--harnesses",
@@ -756,7 +756,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--uninstall",
         action="store_true",
         help=(
-            "Remove workflow-kit's global plugin and workflow skills and strip managed workflow "
+            "Remove stewardkit's global plugin and workflow skills and strip managed workflow "
             "blocks from global harness rules files (deleting empty ones while preserving user "
             "rules and skipping symlinked rules files) without touching other skills."
         ),
@@ -772,7 +772,7 @@ def build_parser() -> argparse.ArgumentParser:
     # init
     p_init = sub.add_parser(
         "init",
-        help="Initialize .workflow-kit.toml and managed harness rule files in a repository.",
+        help="Initialize .stewardkit.toml and managed harness rule files in a repository.",
     )
     p_init.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
     p_init.add_argument(
@@ -794,7 +794,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument(
         "--copilot-apply-to",
         default="**",
-        help="applyTo glob for .github/instructions/workflow-kit.instructions.md (default: **).",
+        help="applyTo glob for .github/instructions/stewardkit.instructions.md (default: **).",
     )
     p_init.add_argument(
         "--profile",
@@ -829,7 +829,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--real-cases-only",
         action="store_true",
         default=None,
-        help="Enable the Real Cases Only gate in .workflow-kit.toml (bar.real_cases_only).",
+        help="Enable the Real Cases Only gate in .stewardkit.toml (bar.real_cases_only).",
     )
     p_init.add_argument(
         "--default-branch",
@@ -886,17 +886,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument(
         "--force",
         action="store_true",
-        help="Overwrite an existing .workflow-kit.toml instead of failing closed.",
+        help="Overwrite an existing .stewardkit.toml instead of failing closed.",
     )
     p_init.add_argument(
         "--full",
         action="store_true",
-        help="Emit all profile-governed keys explicitly in .workflow-kit.toml.",
+        help="Emit all profile-governed keys explicitly in .stewardkit.toml.",
     )
     p_init.add_argument(
         "--update-gitignore",
         action="store_true",
-        help="Idempotently append .workflow-kit.local.toml to .gitignore.",
+        help="Idempotently append .stewardkit.local.toml to .gitignore.",
     )
     p_init.add_argument("--dry-run", action="store_true", help="Preview without writing.")
     p_init.add_argument(
@@ -923,7 +923,7 @@ def build_parser() -> argparse.ArgumentParser:
     # user-config
     p_uc = sub.add_parser(
         "user-config",
-        help="Initialize, locate, or inspect user-level workflow-kit defaults.",
+        help="Initialize, locate, or inspect user-level stewardkit defaults.",
     )
     uc_sub = p_uc.add_subparsers(dest="user_config_command", required=True)
 
@@ -1021,13 +1021,13 @@ def build_parser() -> argparse.ArgumentParser:
     # uninstall-repo
     p_uninst = sub.add_parser(
         "uninstall-repo",
-        help="Remove workflow-kit managed blocks from repo harness files (and optionally .workflow-kit.toml).",
+        help="Remove stewardkit managed blocks from repo harness files (and optionally .stewardkit.toml).",
     )
     p_uninst.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
     p_uninst.add_argument(
         "--remove-config",
         action="store_true",
-        help="Also delete .workflow-kit.toml from the repository root.",
+        help="Also delete .stewardkit.toml from the repository root.",
     )
     p_uninst.add_argument("--dry-run", action="store_true", help="Preview without writing.")
     p_uninst.add_argument(
@@ -1062,7 +1062,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_tests.add_argument(
         "--doc-readers-only",
         action="store_true",
-        help="Run only the Python doc-reader check without requiring .workflow-kit.toml or docs/tests.md.",
+        help="Run only the Python doc-reader check without requiring .stewardkit.toml or docs/tests.md.",
     )
     p_tests.add_argument(
         "--json",
@@ -1077,7 +1077,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run environment, kit manifest, global install, repo sync, git, and test checks.",
     )
     p_doc.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
-    p_doc.add_argument("--kit-root", help="Optional explicit workflow-kit root directory.")
+    p_doc.add_argument("--kit-root", help="Optional explicit stewardkit root directory.")
     p_doc.add_argument("--home", help="Override user home directory.")
     p_doc.add_argument(
         "--min-free-disk-gb",

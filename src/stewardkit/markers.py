@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-START_MARKER = "<!-- workflow-kit:start -->"
-END_MARKER = "<!-- workflow-kit:end -->"
+START_MARKER = "<!-- stewardkit:start -->"
+END_MARKER = "<!-- stewardkit:end -->"
 
 
 class MarkerError(ValueError):
-    """Raised when workflow-kit managed-block markers are malformed."""
+    """Raised when stewardkit managed-block markers are malformed."""
 
 
 @dataclass(frozen=True)
@@ -173,7 +173,7 @@ def extract_managed_block(text: str, path_label: str = "<string>") -> str | None
 def _format_block(block_body: str, path_label: str, *, eol: str = "\n") -> str:
     if START_MARKER in block_body or END_MARKER in block_body:
         raise MarkerError(
-            f"{path_label}: block_body must not itself contain workflow-kit markers"
+            f"{path_label}: block_body must not itself contain stewardkit markers"
         )
     normalized = block_body.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
     if normalized:
@@ -215,7 +215,7 @@ def upsert_managed_block(
     block_body: str,
     path_label: str = "<string>",
 ) -> str:
-    """Insert or replace ONLY the workflow-kit managed block while preserving surrounding bytes.
+    """Insert or replace ONLY the stewardkit managed block while preserving surrounding bytes.
 
     - If `existing is None`: returns the managed block terminated by a single trailing newline.
     - If markers exist in `existing`: validates them strictly and replaces ONLY the span from
@@ -252,7 +252,7 @@ def remove_managed_block(
     existing: str,
     path_label: str = "<string>",
 ) -> tuple[str, bool]:
-    """Strip the workflow-kit managed block cleanly, preserving surrounding user content and EOL.
+    """Strip the stewardkit managed block cleanly, preserving surrounding user content and EOL.
 
     Returns `(updated_text, removed)`:
     - `(existing, False)` if no managed block exists.

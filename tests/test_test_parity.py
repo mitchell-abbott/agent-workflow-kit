@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 import pytest
 
-from workflow_kit.cli import main
-from workflow_kit.config import WorkflowConfig, write_config
-from workflow_kit.test_parity import (
+from stewardkit.cli import main
+from stewardkit.config import WorkflowConfig, write_config
+from stewardkit.test_parity import (
     check_tests_parity,
     discover_js_tests,
     discover_python_tests,
@@ -343,7 +343,7 @@ def test_cli_check_tests_runs_when_parity_disabled_in_config_and_warns_unsupport
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # 1. Explicit `workflow-kit check-tests` always runs even when bar.require_tests_doc_parity = false
+    # 1. Explicit `stewardkit check-tests` always runs even when bar.require_tests_doc_parity = false
     disabled_repo = tmp_path / "disabled_parity"
     (disabled_repo / "tests").mkdir(parents=True)
     (disabled_repo / "docs").mkdir(parents=True)
@@ -550,8 +550,8 @@ def test_check_tests_parity_blocks_symlinked_and_escaping_tests_doc(tmp_path: Pa
     assert any("symlink" in err for err in dir_rep.parse_errors)
     (repo / "docs").unlink()
 
-    # Dangling symlink for .workflow-kit.toml fails CLI check-tests cleanly
-    (repo / ".workflow-kit.toml").symlink_to(outside / "nonexistent.toml")
+    # Dangling symlink for .stewardkit.toml fails CLI check-tests cleanly
+    (repo / ".stewardkit.toml").symlink_to(outside / "nonexistent.toml")
     assert main(["check-tests", str(repo)]) == 1
 
 
@@ -863,7 +863,7 @@ def test_cli_check_tests_doc_readers_only_without_config_or_tests_doc(
         encoding="utf-8",
     )
 
-    # 1. Clean repo with NO .workflow-kit.toml and NO docs/tests.md passes
+    # 1. Clean repo with NO .stewardkit.toml and NO docs/tests.md passes
     assert main(["check-tests", str(repo), "--doc-readers-only", "--json"]) == 0
     ok_payload = json.loads(capsys.readouterr().out)
     assert ok_payload == {

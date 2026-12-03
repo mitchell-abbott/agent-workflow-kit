@@ -6,7 +6,7 @@ dist/
 build/
 *.egg-info/
 .env
-.workflow-kit.local.toml
+.stewardkit.local.toml
 .DS_Store
 Thumbs.db
 *.db

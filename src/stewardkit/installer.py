@@ -1,4 +1,4 @@
-"""Global installation and repository initialization/synchronization for workflow-kit."""
+"""Global installation and repository initialization/synchronization for stewardkit."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import shutil
 import sys
 import uuid
 
-from workflow_kit.config import (
+from stewardkit.config import (
     CONFIG_FILENAME,
     DEFAULT_SPECIALIST_CATALOG,
     LOCAL_CONFIG_FILENAME,
@@ -32,15 +32,15 @@ from workflow_kit.config import (
     resolve_path_strict_cycles,
     write_config,
 )
-from workflow_kit.harnesses import (
+from stewardkit.harnesses import (
     HARNESS_SPECS,
     KIT_PLUGIN_NAME,
     detect_installed_harnesses,
     repo_targets,
     resolve_harness_paths,
 )
-from workflow_kit.markers import MarkerError, remove_managed_block, upsert_managed_block
-from workflow_kit.templates import (
+from stewardkit.markers import MarkerError, remove_managed_block, upsert_managed_block
+from stewardkit.templates import (
     render_findings_scaffold,
     render_how_it_works_scaffold,
     render_intent_scaffold,
@@ -51,10 +51,10 @@ from workflow_kit.templates import (
 )
 
 MANAGED_SKILL_NAMES: tuple[str, ...] = (
-    "workflow-init",
-    "workflow-orchestrate",
-    "workflow-sweep",
-    "workflow-intent-bar",
+    "steward-init",
+    "steward-orchestrate",
+    "steward-sweep",
+    "steward-intent-bar",
 )
 
 _ANTIGRAVITY_PLUGIN_ASSETS: tuple[str, ...] = (
@@ -142,7 +142,7 @@ def _is_kit_root(candidate: Path) -> bool:
 
 
 def _bundled_kit_data_dir() -> Path:
-    """Return the path to the bundled wheel package data directory (`workflow_kit/_kit_data`)."""
+    """Return the path to the bundled wheel package data directory (`stewardkit/_kit_data`)."""
     return Path(__file__).resolve().parent / "_kit_data"
 
 
@@ -156,16 +156,16 @@ def _is_bundled_kit_data(kit_path: Path) -> bool:
 
 
 def find_kit_root(start: Path | None = None) -> Path:
-    """Locate the `agent-workflow-kit` root containing manifests, rules, and `skills/`.
+    """Locate the `stewardkit` root containing manifests, rules, and `skills/`.
 
     Search order:
-    1. Explicit override (`AGENT_WORKFLOW_KIT_ROOT` env var or `start` parameter)
+    1. Explicit override (`STEWARDKIT_ROOT` env var or `start` parameter)
     2. Source checkout ancestors of this module
-    3. Bundled wheel package data (`workflow_kit/_kit_data`)
+    3. Bundled wheel package data (`stewardkit/_kit_data`)
     4. Current working directory (only if it is itself a kit root)
     """
     candidates: list[Path] = []
-    env_root = os.environ.get("AGENT_WORKFLOW_KIT_ROOT")
+    env_root = os.environ.get("STEWARDKIT_ROOT")
     if env_root:
         candidates.append(resolve_path_strict_cycles(Path(env_root).expanduser()))
     if start is not None:
@@ -185,9 +185,9 @@ def find_kit_root(start: Path | None = None) -> Path:
         if _is_kit_root(candidate):
             return candidate
     raise FileNotFoundError(
-        "Could not locate agent-workflow-kit root (expected plugin.json, "
+        "Could not locate stewardkit root (expected plugin.json, "
         ".claude-plugin/plugin.json, rules/AGENTS.md, and skills/ directory). "
-        "Pass --kit-root or set AGENT_WORKFLOW_KIT_ROOT."
+        "Pass --kit-root or set STEWARDKIT_ROOT."
     )
 
 
@@ -620,7 +620,7 @@ def _harness_has_installed_artifacts(
     home: Path,
     managed_names: Sequence[str],
 ) -> bool:
-    """Return True if `harness` has any workflow-kit plugin, skill, or global rules file."""
+    """Return True if `harness` has any stewardkit plugin, skill, or global rules file."""
     spec = HARNESS_SPECS[harness]
     paths = resolve_harness_paths(spec, home=home)
     if spec.global_kind == "plugin":
@@ -652,15 +652,15 @@ def install_global(
     dry_run: bool = False,
     install_all: bool = False,
 ) -> list[InstallAction]:
-    """Install (or cleanly uninstall) workflow-kit globally across selected harnesses.
+    """Install (or cleanly uninstall) stewardkit globally across selected harnesses.
 
     When neither `harnesses` nor `install_all=True` is passed:
     - On install: auto-detects installed harnesses whose root config directory exists on disk,
       without creating any dot-directories if none are detected.
-    - On uninstall: checks all supported harnesses for any existing workflow-kit plugin,
+    - On uninstall: checks all supported harnesses for any existing stewardkit plugin,
       managed skill, or global rules file and removes only what is present.
 
-    Never touches `~/.gemini/config/config.json` or any non-workflow-kit user skills.
+    Never touches `~/.gemini/config/config.json` or any non-stewardkit user skills.
     """
     if mode not in {"auto", "symlink", "copy"}:
         raise ValueError(f"mode must be 'auto', 'symlink', or 'copy' (got {mode!r})")
@@ -692,7 +692,7 @@ def install_global(
                         harness="auto",
                         action="skip",
                         target=home,
-                        detail="no workflow-kit global installation found",
+                        detail="no stewardkit global installation found",
                     )
                 ]
         for harness in selected:
@@ -912,7 +912,7 @@ def uninstall_repo(
     remove_config: bool = False,
     dry_run: bool = False,
 ) -> list[SyncAction]:
-    """Remove workflow-kit managed blocks from repo targets (and optionally `.workflow-kit.toml`).
+    """Remove stewardkit managed blocks from repo targets (and optionally `.stewardkit.toml`).
 
     Preserves all unmanaged user content, line endings, and POSIX modes. Deletes files that
     become empty after stripping the managed block (including kit-only Copilot instruction
@@ -999,7 +999,7 @@ def _gitignore_has_entry(text: str, entry: str) -> bool:
 
 
 def _update_gitignore_file(root: Path, *, dry_run: bool) -> str:
-    """Idempotently append `.workflow-kit.local.toml` to `<root>/.gitignore`."""
+    """Idempotently append `.stewardkit.local.toml` to `<root>/.gitignore`."""
     gi_path = (
         assert_contained_path(root / ".gitignore", root, allow_symlinks=False)
         if root.exists()
@@ -1077,7 +1077,7 @@ def init_repo(
     docs_tests: str | None = None,
     docs_findings: str | None = None,
 ) -> SyncReport:
-    """Initialize `.workflow-kit.toml`, optional starter docs, and managed harness rule files."""
+    """Initialize `.stewardkit.toml`, optional starter docs, and managed harness rule files."""
     root = resolve_path_strict_cycles(Path(repo_root).expanduser())
     base = default_config_for_profile(profile)
     docs_cfg = DocsConfig(
@@ -1163,7 +1163,7 @@ def init_repo(
         if (cfg_file.exists() or cfg_file.is_symlink()) and not force:
             raise ConfigError(
                 f"{CONFIG_FILENAME} already exists in {root}; "
-                "edit it and run `workflow-kit sync`, or pass `--force` to overwrite."
+                "edit it and run `stewardkit sync`, or pass `--force` to overwrite."
             )
         for rel_doc, _content in scaffolds:
             assert_contained_path(root / rel_doc, root, allow_symlinks=False)

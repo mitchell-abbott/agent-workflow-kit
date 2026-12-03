@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 import re
 
-from workflow_kit.config import WorkflowConfig
-from workflow_kit.harnesses import RepoTarget
-from workflow_kit.markers import upsert_managed_block
+from stewardkit.config import WorkflowConfig
+from stewardkit.harnesses import RepoTarget
+from stewardkit.markers import upsert_managed_block
 
 _EMPTY_FRONTMATTER_RE = re.compile(r"\A(---\r?\n)(---[ \t]*(?:\r?\n|\Z))")
 _FRONTMATTER_RE = re.compile(r"\A(---\r?\n)(.*?)(\r?\n---[ \t]*(?:\r?\n|\Z))", re.DOTALL)
@@ -15,12 +15,12 @@ _APPLY_TO_LINE_RE = re.compile(r"^(applyTo\s*:).*?(\r?)$", re.MULTILINE)
 
 
 def render_copilot_frontmatter(apply_to: str) -> str:
-    """Render YAML frontmatter for `.github/instructions/workflow-kit.instructions.md`."""
+    """Render YAML frontmatter for `.github/instructions/stewardkit.instructions.md`."""
     escaped = json.dumps(apply_to)
     return (
         "---\n"
         f"applyTo: {escaped}\n"
-        'description: "Project workflow rules managed by agent-workflow-kit '
+        'description: "Project workflow rules managed by stewardkit '
         '(specialists, branch-and-sweep, intent-first bar, test parity)."\n'
         "---"
     )
@@ -57,9 +57,9 @@ def _sync_copilot_frontmatter(existing: str, apply_to: str) -> str:
 
 
 _RULES_BLOCK_TEMPLATE = """\
-## Workflow Contract (`agent-workflow-kit`)
+## Workflow Contract (`stewardkit`)
 
-Read `.workflow-kit.toml` (`[workflow_kit]` `profile`, `git`, `hygiene`, `bar`, `docs`, `tests`) first; honor gitignored `.workflow-kit.local.toml` overrides (never shared rules). Light profile streamlines review/findings/nits ceremony. Keep unmanaged repo rules in one canonical file (e.g., `AGENTS.md`); point secondary harness files to it.
+Read `.stewardkit.toml` (`[stewardkit]` `profile`, `git`, `hygiene`, `bar`, `docs`, `tests`) first; honor gitignored `.stewardkit.local.toml` overrides (never shared rules). Light profile streamlines review/findings/nits ceremony. Keep unmanaged repo rules in one canonical file (e.g., `AGENTS.md`); point secondary harness files to it.
 
 ### Specialists Do the Work
 - Per `orchestration_mode`: delegate code, tests, docs, checks, git, research, triage, and cleanup to specialists (lead orchestrates; state rare exceptions), or switch hats per phase with an isolated clean-diff review pass.
@@ -70,7 +70,7 @@ Read `.workflow-kit.toml` (`[workflow_kit]` `profile`, `git`, `hygiene`, `bar`, 
 - Reviews cover only the branch diff and interaction surface (callers, readers, UI, data, docs), never whole-repo re-reads.
 
 ### Intent First, The Bar & Real Cases
-- `docs.intent` is source of truth (`workflow-init` onboards repos). Gaps vs it are findings; propagate owner decisions (`docs.intent`, `docs.how_it_works`, README) in the same turn. Format timestamps per `docs.timezone` (`local` = local TZ, fallback UTC) and `docs.clock_format`.
+- `docs.intent` is source of truth (`steward-init` onboards repos). Gaps vs it are findings; propagate owner decisions (`docs.intent`, `docs.how_it_works`, README) in the same turn. Format timestamps per `docs.timezone` (`local` = local TZ, fallback UTC) and `docs.clock_format`.
 - **Only findings:** bugs; noisy/wrong alerts; bypassed safety rules; wrong docs; doc-reading tests (`tests.check_doc_readers`); `docs.tests` parity gaps (when `bar.require_tests_doc_parity = true`); avoidable manual owner steps.
 - Everything else (wording, style, coverage edges, refactors) is **not** a finding: if `docs.nits_dir` is set, log by category in `<nits_dir>/<category>.md` (sweep-exempt; owner's schedule).
 - When `bar.real_cases_only = true`, handle domain edge cases only with a verified real instance (entity, dates, primary source) cited beside its test in `docs.tests` (or test docstring/comment when `bar.require_tests_doc_parity = false`); drop hypotheticals, never safety/intent guards.
@@ -82,7 +82,7 @@ Read `.workflow-kit.toml` (`[workflow_kit]` `profile`, `git`, `hygiene`, `bar`, 
 - On same-spot conflicts, run a coherence check, pass both test sets, and log under "Same-spot choices" in `docs.how_it_works`.
 
 ### Tests, Parity & Findings Hygiene
-- When `bar.require_tests_doc_parity = true`, map `docs.tests` 1:1 by category and `### <file>` (`workflow-kit check-tests`).
+- When `bar.require_tests_doc_parity = true`, map `docs.tests` 1:1 by category and `### <file>` (`stewardkit check-tests`).
 - When `bar.no_test_figures_in_docs = true`, keep test figures only in unit tests, never `.md`; never hand-validate figures.
 - `docs.findings` tracks branch status, findings, and follow-ups; `bar.exempt_review_files` are never flagged; dropped items stay `Dropped` with reason. Zero-code/test-line rounds never re-trigger sweeps.
 
@@ -95,7 +95,7 @@ Read `.workflow-kit.toml` (`[workflow_kit]` `profile`, `git`, `hygiene`, `bar`, 
 def render_rules_block(cfg: WorkflowConfig) -> str:
     """Render the concise, harness-agnostic workflow contract (< 4 KB).
 
-    All configurable settings point generically to `.workflow-kit.toml` rather than
+    All configurable settings point generically to `.stewardkit.toml` rather than
     baking concrete configured values into synced rule files.
     """
     _ = cfg
@@ -119,7 +119,7 @@ def render_target_content(
 
 
 def render_intent_scaffold() -> str:
-    """Starter scaffold for the configured intent doc (`[workflow_kit.docs].intent`)."""
+    """Starter scaffold for the configured intent doc (`[stewardkit.docs].intent`)."""
     return (
         "# Project Intent\n\n"
         "Record owner-confirmed decisions about what this application must do and why.\n"
@@ -132,11 +132,11 @@ def render_intent_scaffold() -> str:
 
 
 def render_how_it_works_scaffold() -> str:
-    """Starter scaffold for the configured architecture/decisions doc (`[workflow_kit.docs].how_it_works`)."""
+    """Starter scaffold for the configured architecture/decisions doc (`[stewardkit.docs].how_it_works`)."""
     return (
         "# How It Works\n\n"
         "Record architecture, runtime behavior, and consolidated design decisions here.\n"
-        "Keep one current entry per decision aligned with `[workflow_kit.docs].intent` in `.workflow-kit.toml`.\n\n"
+        "Keep one current entry per decision aligned with `[stewardkit.docs].intent` in `.stewardkit.toml`.\n\n"
         "## Architecture\n\n"
         "- Describe the core components and data flow.\n\n"
         "## Same-spot choices\n\n"
@@ -145,32 +145,32 @@ def render_how_it_works_scaffold() -> str:
 
 
 def render_tests_scaffold(cfg: WorkflowConfig | None = None) -> str:
-    """Starter scaffold for the configured tests doc (`[workflow_kit.docs].tests`)."""
+    """Starter scaffold for the configured tests doc (`[stewardkit.docs].tests`)."""
     _ = cfg
     return (
         "# Tests\n\n"
-        "Every test under `[workflow_kit.tests].roots` (configured in `.workflow-kit.toml`), "
+        "Every test under `[stewardkit.tests].roots` (configured in `.stewardkit.toml`), "
         "with the application behavior it protects, grouped by category and `### <relative/path>` heading.\n"
         "Update this file in the same change whenever a test is added, renamed, or removed.\n"
-        "When `[workflow_kit.bar].no_test_figures_in_docs` is `true`, keep concrete test figures inside unit tests—never in Markdown.\n\n"
+        "When `[stewardkit.bar].no_test_figures_in_docs` is `true`, keep concrete test figures inside unit tests—never in Markdown.\n\n"
         "## 1 Core Behavior\n\n"
         "<!-- Add `### <test_root>/test_example.py` sections and `- test_name: Behavior protected.` bullets here. -->\n"
     )
 
 
 def render_findings_scaffold(cfg: WorkflowConfig | None = None) -> str:
-    """Starter scaffold for the configured findings doc (`[workflow_kit.docs].findings`)."""
+    """Starter scaffold for the configured findings doc (`[stewardkit.docs].findings`)."""
     _ = cfg
     return (
         "# Findings & Sweep Log\n\n"
         "Tracks the active branch's review rounds, kept findings, and follow-ups.\n"
-        "Exempt from reviewer findings per `[workflow_kit.bar].exempt_review_files` in `.workflow-kit.toml`. "
+        "Exempt from reviewer findings per `[stewardkit.bar].exempt_review_files` in `.stewardkit.toml`. "
         "Never delete dropped findings—mark them `Dropped` with the reason.\n"
-        "Format timestamps per `[workflow_kit.docs].timezone` and `[workflow_kit.docs].clock_format`.\n\n"
+        "Format timestamps per `[stewardkit.docs].timezone` and `[stewardkit.docs].clock_format`.\n\n"
         "## Current Branch\n\n"
         "| Branch | Status | Notes |\n"
         "| --- | --- | --- |\n"
-        "| `<active-branch>` | Clean | Initialized with `agent-workflow-kit` (default branch in `[workflow_kit.git].default_branch`) |\n\n"
+        "| `<active-branch>` | Clean | Initialized with `stewardkit` (default branch in `[stewardkit.git].default_branch`) |\n\n"
         "## Kept Findings\n\n"
         "| ID | Status | Summary |\n"
         "| --- | --- | --- |\n"
@@ -179,13 +179,13 @@ def render_findings_scaffold(cfg: WorkflowConfig | None = None) -> str:
 
 
 def scaffold_nits_readme(cfg: WorkflowConfig | None = None) -> str:
-    """Starter README scaffold for `[workflow_kit.docs].nits_dir`/README.md."""
+    """Starter README scaffold for `[stewardkit.docs].nits_dir`/README.md."""
     _ = cfg
     return (
         "# Categorized Nits\n\n"
         "Items outside **The Bar** are **not** findings and are never fixed or built for by default.\n"
-        "This folder (`[workflow_kit.docs].nits_dir` in `.workflow-kit.toml`) is exempt from review sweeps "
-        "via `[workflow_kit.bar].exempt_review_files`, never blocks merges, and is cleaned up strictly on the owner's schedule.\n\n"
+        "This folder (`[stewardkit.docs].nits_dir` in `.stewardkit.toml`) is exempt from review sweeps "
+        "via `[stewardkit.bar].exempt_review_files`, never blocks merges, and is cleaned up strictly on the owner's schedule.\n\n"
         "## Categories\n\n"
         "Keep one Markdown file per category in this folder (never one giant `nits.md`), for example:\n\n"
         "- `style.md` — formatting, naming, and stylistic nits\n"
@@ -196,6 +196,6 @@ def scaffold_nits_readme(cfg: WorkflowConfig | None = None) -> str:
         "## Entry Format\n\n"
         "| Status | Location | Note |\n"
         "| --- | --- | --- |\n"
-        "| `Open` | `path/to/file` | Concise description (respect `[workflow_kit.bar].no_test_figures_in_docs`) |\n\n"
+        "| `Open` | `path/to/file` | Concise description (respect `[stewardkit.bar].no_test_figures_in_docs`) |\n\n"
         "Allowed statuses: `Open`, `Done`, `Wontfix`.\n"
     )

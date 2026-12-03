@@ -13,7 +13,7 @@ import subprocess
 import sys
 from typing import Any
 
-from workflow_kit.config import (
+from stewardkit.config import (
     CONFIG_FILENAME,
     LOCAL_CONFIG_FILENAME,
     ConfigError,
@@ -27,7 +27,7 @@ from workflow_kit.config import (
     user_config_path,
     validate_local_config,
 )
-from workflow_kit.harnesses import (
+from stewardkit.harnesses import (
     ANTIGRAVITY_MAX_RULE_BYTES,
     ANTIGRAVITY_MAX_SUGGESTED_PROMPTS,
     ANTIGRAVITY_PLUGIN_ALLOWED_KEYS,
@@ -35,8 +35,8 @@ from workflow_kit.harnesses import (
     HARNESS_SPECS,
     resolve_harness_paths,
 )
-from workflow_kit.installer import MANAGED_SKILL_NAMES, _is_kit_root, find_kit_root, sync_repo
-from workflow_kit.test_parity import check_tests_parity, find_unsupported_language_test_files
+from stewardkit.installer import MANAGED_SKILL_NAMES, _is_kit_root, find_kit_root, sync_repo
+from stewardkit.test_parity import check_tests_parity, find_unsupported_language_test_files
 
 _ALLOWED_ENV_SAMPLES = frozenset({".env.example", ".env.sample", ".env.template"})
 
@@ -197,7 +197,7 @@ def _check_disk_space(
 
 
 def validate_kit_manifests(kit_root: Path) -> list[str]:
-    """Return a list of schema/manifest errors for a workflow-kit root directory."""
+    """Return a list of schema/manifest errors for a stewardkit root directory."""
     errors: list[str] = []
 
     # 1. Antigravity plugin.json
@@ -491,7 +491,7 @@ def _check_global_install(home_dir: Path, kit_root: Path | None = None) -> Check
         return CheckResult(
             "global_install",
             "WARN",
-            "not installed globally yet (run `workflow-kit install-global`)",
+            "not installed globally yet (run `stewardkit install-global`)",
         )
     return CheckResult(
         "global_install",
@@ -816,7 +816,7 @@ def run_doctor(
     disk_usage_fn: Callable[[Path], Any] | None = None,
     python_version_info: tuple[int, ...] | None = None,
 ) -> list[CheckResult]:
-    """Run all workflow-kit diagnostics and return ordered `CheckResult` entries."""
+    """Run all stewardkit diagnostics and return ordered `CheckResult` entries."""
     raw_repo = Path(repo_root).expanduser()
     try:
         root = resolve_path_strict_cycles(raw_repo)
@@ -874,7 +874,7 @@ def run_doctor(
             local_config_error = str(exc)
             effective_cfg = base_cfg
     elif shared_config_error is None:
-        # Global / Excluded Mode: .workflow-kit.toml is absent.
+        # Global / Excluded Mode: .stewardkit.toml is absent.
         base_cfg = load_config(
             root,
             include_local=False,
@@ -888,7 +888,7 @@ def run_doctor(
             local_config_error = str(exc)
             effective_cfg = base_cfg
     else:
-        # Broken .workflow-kit.toml: validate local overrides without applying them.
+        # Broken .stewardkit.toml: validate local overrides without applying them.
         local_overrides_active = False
         try:
             local_overrides = validate_local_config(root)

@@ -1,6 +1,6 @@
 # Findings & Sweep Log
 
-Tracks active branch progress, review rounds, kept findings, and follow-ups for `agent-workflow-kit`. Exempt from reviewer findings (`bar.exempt_review_files`). Never delete dropped findings or follow-ups—mark them `Dropped` with the reason. All timestamps are in US Central Time (`CT`, 12-hour clock).
+Tracks active branch progress, review rounds, kept findings, and follow-ups for `stewardkit`. Exempt from reviewer findings (`bar.exempt_review_files`). Never delete dropped findings or follow-ups—mark them `Dropped` with the reason. All timestamps are in US Central Time (`CT`, 12-hour clock).
 
 ## Current Branch Overview
 

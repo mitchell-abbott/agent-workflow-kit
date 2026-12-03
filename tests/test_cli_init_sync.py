@@ -1,4 +1,4 @@
-"""Unit tests for `workflow-kit init` and `workflow-kit sync` CLI and engine."""
+"""Unit tests for `stewardkit init` and `stewardkit sync` CLI and engine."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from pathlib import Path
 import stat
 import pytest
 
-from workflow_kit.cli import main
-from workflow_kit.config import (
+from stewardkit.cli import main
+from stewardkit.config import (
     CONFIG_FILENAME,
     LOCAL_CONFIG_FILENAME,
     ConfigError,
@@ -19,10 +19,10 @@ from workflow_kit.config import (
     write_config,
     write_user_config,
 )
-from workflow_kit.harnesses import ANTIGRAVITY_MAX_RULE_BYTES
-from workflow_kit.installer import init_repo, sync_repo, uninstall_repo
-from workflow_kit.markers import START_MARKER, MarkerError, upsert_managed_block
-from workflow_kit.templates import render_rules_block
+from stewardkit.harnesses import ANTIGRAVITY_MAX_RULE_BYTES
+from stewardkit.installer import init_repo, sync_repo, uninstall_repo
+from stewardkit.markers import START_MARKER, MarkerError, upsert_managed_block
+from stewardkit.templates import render_rules_block
 
 
 def test_cli_init_writes_config_and_managed_files_with_copilot_frontmatter(tmp_path: Path) -> None:
@@ -64,13 +64,13 @@ def test_cli_init_writes_config_and_managed_files_with_copilot_frontmatter(tmp_p
     assert (tmp_path / "CLAUDE.md").is_file()
     assert (tmp_path / ".github/copilot-instructions.md").is_file()
 
-    copilot_scoped = (tmp_path / ".github/instructions/workflow-kit.instructions.md").read_text(
+    copilot_scoped = (tmp_path / ".github/instructions/stewardkit.instructions.md").read_text(
         encoding="utf-8"
     )
     assert copilot_scoped.startswith('---\napplyTo: "src/**"\n')
     assert START_MARKER in copilot_scoped
     assert copilot_scoped.index("---") < copilot_scoped.index(START_MARKER)
-    assert ".workflow-kit.toml" in copilot_scoped
+    assert ".stewardkit.toml" in copilot_scoped
     assert "bar.real_cases_only" in copilot_scoped
     for baked in (
         f"{cfg.hygiene.min_free_disk_gb:g} GB",
@@ -91,7 +91,7 @@ def test_cli_init_writes_config_and_managed_files_with_copilot_frontmatter(tmp_p
     write_config(tmp_path, cfg)
     assert main(["sync", str(tmp_path), "--check"]) == 1
     assert main(["sync", str(tmp_path)]) == 0
-    updated_copilot = (tmp_path / ".github/instructions/workflow-kit.instructions.md").read_text(
+    updated_copilot = (tmp_path / ".github/instructions/stewardkit.instructions.md").read_text(
         encoding="utf-8"
     )
     assert updated_copilot.startswith('---\napplyTo: "packages/**"\n')
@@ -114,7 +114,7 @@ def test_cli_init_scaffold_docs_creates_missing_docs_without_overwriting_existin
     assert (tmp_path / "docs/findings.md").is_file()
     assert (tmp_path / "docs/nits/README.md").is_file()
 
-    # Re-running init without --force fails closed without overwriting .workflow-kit.toml
+    # Re-running init without --force fails closed without overwriting .stewardkit.toml
     rc_blocked = main(["init", str(tmp_path), "--require-tests-doc-parity", "--scaffold-docs"])
     assert rc_blocked == 1
     assert not (tmp_path / "docs/tests.md").exists()
@@ -205,7 +205,7 @@ def test_sync_preserves_crlf_bytes_in_rules_and_copilot_apply_to_frontmatter(
     crlf_agents_prefix = b"# Repo Rules\r\nLine two\r\n\r\n"
     agents.write_bytes(crlf_agents_prefix)
 
-    copilot_scoped = tmp_path / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_scoped = tmp_path / ".github" / "instructions" / "stewardkit.instructions.md"
     copilot_scoped.parent.mkdir(parents=True)
     copilot_scoped.write_bytes(
         b'---\r\napplyTo: "old/**"\r\ndescription: "Custom CRLF"\r\n---\r\n\r\n# Notes\r\n\r\n'
@@ -298,10 +298,10 @@ def test_cli_init_nits_dir_scaffold_preserve_existing_and_disable(
     assert existing_readme.read_text(encoding="utf-8") == "# Keep Custom Nits Guide\n"
     findings_text = (repo_custom / "docs/findings.md").read_text(encoding="utf-8")
     tests_text = (repo_custom / "docs/tests.md").read_text(encoding="utf-8")
-    assert "[workflow_kit.git].default_branch" in findings_text
+    assert "[stewardkit.git].default_branch" in findings_text
     assert "`trunk`" not in findings_text
     assert "`main`" not in findings_text
-    assert "[workflow_kit.tests].roots" in tests_text
+    assert "[stewardkit.tests].roots" in tests_text
     assert "### spec/test_example.py" not in tests_text
 
     # 3. --nits-dir "" disables nits folder scaffolding and removes docs/nits from exempt list
@@ -385,21 +385,21 @@ def test_cli_init_profiles_and_flag_overrides_and_sync_clean_with_local_override
     assert custom_cfg.bar.require_tests_doc_parity is False
     assert not (custom_repo / "docs/tests.md").exists()
 
-    # 4. Active .workflow-kit.local.toml overrides leave `sync --check` clean (0 drift)
+    # 4. Active .stewardkit.local.toml overrides leave `sync --check` clean (0 drift)
     local_file = custom_repo / LOCAL_CONFIG_FILENAME
     local_file.write_text(
-        "[workflow_kit]\n"
+        "[stewardkit]\n"
         'orchestration_mode = "auto"\n'
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "America/Chicago"\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 0.0\n",
         encoding="utf-8",
     )
     assert main(["sync", str(custom_repo), "--check"]) == 0
 
-    # Broken / locked key in .workflow-kit.local.toml does NOT break `sync --check`
-    local_file.write_text('[workflow_kit]\nprofile = "light"\n', encoding="utf-8")
+    # Broken / locked key in .stewardkit.local.toml does NOT break `sync --check`
+    local_file.write_text('[stewardkit]\nprofile = "light"\n', encoding="utf-8")
     assert main(["sync", str(custom_repo), "--check"]) == 0
 
 
@@ -421,16 +421,16 @@ def test_cli_init_fails_closed_when_config_exists_unless_force_and_supports_full
     ):
         assert key not in minimal_text
 
-    # Without --force, both real init and --dry-run fail closed without modifying .workflow-kit.toml
+    # Without --force, both real init and --dry-run fail closed without modifying .stewardkit.toml
     assert main(["init", str(tmp_path), "--profile", "strict"]) == 1
     err_msg = capsys.readouterr().err
     assert "--force" in err_msg
-    assert "workflow-kit sync" in err_msg
+    assert "stewardkit sync" in err_msg
     assert (tmp_path / CONFIG_FILENAME).read_text(encoding="utf-8") == minimal_text
 
     assert main(["init", str(tmp_path), "--profile", "strict", "--dry-run"]) == 1
 
-    # With --force --full, overwrites .workflow-kit.toml and materializes all 7 profile-governed keys
+    # With --force --full, overwrites .stewardkit.toml and materializes all 7 profile-governed keys
     assert main(["init", str(tmp_path), "--profile", "strict", "--force", "--full"]) == 0
     full_text = (tmp_path / CONFIG_FILENAME).read_text(encoding="utf-8")
     for key in (
@@ -458,7 +458,7 @@ def test_cli_config_prints_resolved_values_timezone_local_overrides_and_json_pro
     assert main(["config", str(missing_repo), "--home", str(empty_home)]) == 1
     assert "FAIL" in capsys.readouterr().err
 
-    # Existing empty directory without .workflow-kit.toml enters automatic global mode
+    # Existing empty directory without .stewardkit.toml enters automatic global mode
     global_dir = tmp_path / "empty_global"
     global_dir.mkdir()
     assert main(["config", str(global_dir), "--home", str(empty_home), "--json"]) == 0
@@ -478,9 +478,9 @@ def test_cli_config_prints_resolved_values_timezone_local_overrides_and_json_pro
         encoding="utf-8",
     )
     (repo / LOCAL_CONFIG_FILENAME).write_text(
-        "[workflow_kit.docs]\n"
+        "[stewardkit.docs]\n"
         'timezone = "America/Chicago"\n'
-        "[workflow_kit.hygiene]\n"
+        "[stewardkit.hygiene]\n"
         "min_free_disk_gb = 5.0\n",
         encoding="utf-8",
     )
@@ -564,7 +564,7 @@ def test_init_and_sync_block_symlink_escape_live_dangling_and_cyclic_targets(
         sync_repo(repo)
     assert not (outside / "copilot-instructions.md").exists()
 
-    # 2. init_repo blocks symlinked .workflow-kit.toml (even with force=True) and dangling scaffold docs
+    # 2. init_repo blocks symlinked .stewardkit.toml (even with force=True) and dangling scaffold docs
     init_target = tmp_path / "init_symlink_cfg"
     init_target.mkdir()
     (init_target / CONFIG_FILENAME).symlink_to(outside / "stolen.toml")
@@ -595,7 +595,7 @@ def test_sync_injects_copilot_frontmatter_when_missing_or_empty_preserving_crlf(
 ) -> None:
     # 1. Missing frontmatter with CRLF content injects valid CRLF frontmatter idempotently
     repo_no_fm = tmp_path / "no_fm"
-    copilot_file = repo_no_fm / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_file = repo_no_fm / ".github" / "instructions" / "stewardkit.instructions.md"
     copilot_file.parent.mkdir(parents=True)
     copilot_file.write_bytes(b"# Existing Custom Notes\r\nKeep CRLF.\r\n")
 
@@ -610,7 +610,7 @@ def test_sync_injects_copilot_frontmatter_when_missing_or_empty_preserving_crlf(
 
     # 2. Empty `---\n---` frontmatter (LF and CRLF) gets `applyTo:` injected cleanly
     repo_empty_fm = tmp_path / "empty_fm"
-    copilot_empty = repo_empty_fm / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_empty = repo_empty_fm / ".github" / "instructions" / "stewardkit.instructions.md"
     copilot_empty.parent.mkdir(parents=True)
     copilot_empty.write_bytes(b"---\r\n---\r\n\r\n# Empty FM Notes\r\n")
 
@@ -630,9 +630,9 @@ def test_sync_and_check_tests_succeed_when_local_config_is_broken(tmp_path: Path
         encoding="utf-8",
     )
 
-    # Corrupt .workflow-kit.local.toml with invalid TOML and locked keys
+    # Corrupt .stewardkit.local.toml with invalid TOML and locked keys
     local_cfg = tmp_path / LOCAL_CONFIG_FILENAME
-    for bad_local in ("not = [valid toml", '[workflow_kit]\nprofile = "light"\n'):
+    for bad_local in ("not = [valid toml", '[stewardkit]\nprofile = "light"\n'):
         local_cfg.write_text(bad_local, encoding="utf-8")
         assert sync_repo(tmp_path, check=True).ok
         assert main(["sync", str(tmp_path), "--check"]) == 0
@@ -680,7 +680,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
     copilot_main = repo / ".github" / "copilot-instructions.md"
     copilot_main.write_text("# Unmanaged Copilot Guide\n", encoding="utf-8", newline="\n")
 
-    copilot_scoped = repo / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_scoped = repo / ".github" / "instructions" / "stewardkit.instructions.md"
     claude_md = repo / "CLAUDE.md"
     assert copilot_scoped.is_file() and claude_md.is_file()
 
@@ -690,7 +690,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
     assert dry_map["AGENTS.md"] == "updated"
     assert dry_map["CLAUDE.md"] == "removed"
     assert dry_map[".github/copilot-instructions.md"] == "skip"
-    assert dry_map[".github/instructions/workflow-kit.instructions.md"] == "removed"
+    assert dry_map[".github/instructions/stewardkit.instructions.md"] == "removed"
     assert dry_map[CONFIG_FILENAME] == "removed"
     assert claude_md.is_file() and copilot_scoped.is_file() and (repo / CONFIG_FILENAME).is_file()
 
@@ -704,7 +704,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
     assert act_map[".github/copilot-instructions.md"].byte_size == len(
         b"# Unmanaged Copilot Guide\n"
     )
-    assert act_map[".github/instructions/workflow-kit.instructions.md"].action == "removed"
+    assert act_map[".github/instructions/stewardkit.instructions.md"].action == "removed"
     assert CONFIG_FILENAME not in act_map
 
     assert not claude_md.exists()
@@ -723,7 +723,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
     assert sync_repo(repo).ok
     actions_keep = uninstall_repo(repo, remove_config=True)
     keep_map = {a.rel_path: a.action for a in actions_keep}
-    assert keep_map[".github/instructions/workflow-kit.instructions.md"] == "updated"
+    assert keep_map[".github/instructions/stewardkit.instructions.md"] == "updated"
     assert keep_map[CONFIG_FILENAME] == "removed"
     assert not (repo / CONFIG_FILENAME).exists()
     assert (
@@ -731,7 +731,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
         == '---\napplyTo: "**"\n---\n\n# Team Copilot Rules\nKeep this.\n'
     )
 
-    # 4. Works cleanly without .workflow-kit.toml (default config) and skips missing/unmanaged files
+    # 4. Works cleanly without .stewardkit.toml (default config) and skips missing/unmanaged files
     again = uninstall_repo(repo, remove_config=True)
     assert all(a.action == "skip" for a in again)
 
@@ -739,7 +739,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
     outside = tmp_path / "outside"
     outside.mkdir()
     secret = outside / "secret.md"
-    secret.write_text(f"{START_MARKER}\nsecret\n<!-- workflow-kit:end -->\n", encoding="utf-8")
+    secret.write_text(f"{START_MARKER}\nsecret\n<!-- stewardkit:end -->\n", encoding="utf-8")
     sym_repo = tmp_path / "sym_repo"
     assert main(["init", str(sym_repo)]) == 0
     (sym_repo / "CLAUDE.md").unlink()
@@ -763,7 +763,7 @@ def test_uninstall_repo_removes_managed_blocks_cleans_copilot_frontmatter_and_bl
 def test_cli_init_update_gitignore_is_idempotent_preserves_crlf_mode_and_blocks_symlinks(
     tmp_path: Path,
 ) -> None:
-    # 1. Dry-run creates nothing; real init creates .gitignore with .workflow-kit.local.toml
+    # 1. Dry-run creates nothing; real init creates .gitignore with .stewardkit.local.toml
     repo_new = tmp_path / "repo_new"
     assert main(["init", str(repo_new), "--update-gitignore", "--dry-run"]) == 0
     assert not (repo_new / ".gitignore").exists()
@@ -775,12 +775,12 @@ def test_cli_init_update_gitignore_is_idempotent_preserves_crlf_mode_and_blocks_
     repo_crlf = tmp_path / "repo_crlf"
     repo_crlf.mkdir()
     gi = repo_crlf / ".gitignore"
-    gi.write_bytes(b"# .workflow-kit.local.toml\r\n*.pyc\r\n")
+    gi.write_bytes(b"# .stewardkit.local.toml\r\n*.pyc\r\n")
     if os.name != "nt":
         os.chmod(gi, 0o640)
 
     assert main(["init", str(repo_crlf), "--update-gitignore"]) == 0
-    expected = f"# .workflow-kit.local.toml\r\n*.pyc\r\n{LOCAL_CONFIG_FILENAME}\r\n".encode("utf-8")
+    expected = f"# .stewardkit.local.toml\r\n*.pyc\r\n{LOCAL_CONFIG_FILENAME}\r\n".encode("utf-8")
     assert gi.read_bytes() == expected
     if os.name != "nt":
         assert stat.S_IMODE(gi.lstat().st_mode) == 0o640
@@ -797,7 +797,7 @@ def test_cli_init_update_gitignore_is_idempotent_preserves_crlf_mode_and_blocks_
     assert main(["init", str(repo_no_nl), "--update-gitignore"]) == 0
     assert gi_no_nl.read_bytes() == f"*.log\n{LOCAL_CONFIG_FILENAME}\n".encode("utf-8")
 
-    # 3. Symlinked .gitignore fails closed before writing .workflow-kit.toml or external file
+    # 3. Symlinked .gitignore fails closed before writing .stewardkit.toml or external file
     outside = tmp_path / "outside"
     outside.mkdir()
     ext_gi = outside / "shared.gitignore"
@@ -952,13 +952,13 @@ def test_cli_upward_discovery_runs_from_nested_subdirs_and_stops_at_git_root(
     assert main(["uninstall-repo", "--dry-run", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["repo"] == str(repo.resolve())
 
-    # init targets the exact requested subdir (does NOT walk up to parent .workflow-kit.toml)
+    # init targets the exact requested subdir (does NOT walk up to parent .stewardkit.toml)
     sub_init = repo / "subpkg"
     sub_init.mkdir()
     assert main(["init", str(sub_init)]) == 0
     assert (sub_init / CONFIG_FILENAME).is_file()
 
-    # Nested git repo without .workflow-kit.toml MUST stop at inner .git and NEVER escape to parent
+    # Nested git repo without .stewardkit.toml MUST stop at inner .git and NEVER escape to parent
     inner_git = repo / "vendor" / "child_git"
     (inner_git / ".git").mkdir(parents=True)
     inner_src = inner_git / "src"
@@ -1030,7 +1030,7 @@ def test_cli_json_commands_fail_closed_on_nonexistent_and_cyclic_symlink_paths(
         repo / "AGENTS.md",
         repo / "CLAUDE.md",
         repo / ".github" / "copilot-instructions.md",
-        repo / ".github" / "instructions" / "workflow-kit.instructions.md",
+        repo / ".github" / "instructions" / "stewardkit.instructions.md",
     ]
     before_bytes = {p: p.read_bytes() for p in managed_paths}
     capsys.readouterr()
@@ -1409,7 +1409,7 @@ def test_sync_repo_and_init_repo_reject_directory_at_managed_target_path(
     assert sync_err["ok"] is False
     assert "not a regular file" in sync_err["error"]
 
-    # 2. init_repo fails closed before writing .workflow-kit.toml when a managed target is a directory
+    # 2. init_repo fails closed before writing .stewardkit.toml when a managed target is a directory
     init_dir_repo = tmp_path / "dir_target_init"
     (init_dir_repo / "CLAUDE.md").mkdir(parents=True)
     with pytest.raises(ConfigError, match="managed target path is not a regular file: CLAUDE.md"):
@@ -1422,7 +1422,7 @@ def test_sync_copilot_frontmatter_handles_trailing_horizontal_whitespace_on_clos
 ) -> None:
     # 1. Non-empty frontmatter with trailing spaces on closing `---`
     repo = tmp_path / "fm_ws"
-    copilot_file = repo / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_file = repo / ".github" / "instructions" / "stewardkit.instructions.md"
     copilot_file.parent.mkdir(parents=True)
     copilot_file.write_text(
         '---\napplyTo: "old/**"\ndescription: "Custom"\n---   \n\n# Body\n',
@@ -1437,7 +1437,7 @@ def test_sync_copilot_frontmatter_handles_trailing_horizontal_whitespace_on_clos
 
     # 2. Empty frontmatter with trailing tab+space on closing `---`
     repo_empty = tmp_path / "fm_empty_ws"
-    copilot_empty = repo_empty / ".github" / "instructions" / "workflow-kit.instructions.md"
+    copilot_empty = repo_empty / ".github" / "instructions" / "stewardkit.instructions.md"
     copilot_empty.parent.mkdir(parents=True)
     copilot_empty.write_text("---\n---\t \n\n# Empty Body\n", encoding="utf-8")
 

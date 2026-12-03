@@ -10,12 +10,12 @@ import stat
 import sys
 import pytest
 
-import workflow_kit.cli as cli_mod
-from workflow_kit.cli import main
-from workflow_kit.config import ConfigError
-from workflow_kit.doctor import has_failures, run_doctor
-import workflow_kit.installer as installer_mod
-from workflow_kit.installer import (
+import stewardkit.cli as cli_mod
+from stewardkit.cli import main
+from stewardkit.config import ConfigError
+from stewardkit.doctor import has_failures, run_doctor
+import stewardkit.installer as installer_mod
+from stewardkit.installer import (
     MANAGED_SKILL_NAMES,
     _is_kit_root,
     _tree_snapshot,
@@ -23,19 +23,19 @@ from workflow_kit.installer import (
     init_repo,
     install_global,
 )
-from workflow_kit.markers import START_MARKER
+from stewardkit.markers import START_MARKER
 
 
 def _make_fake_kit(root: Path) -> Path:
     kit = root / "fake-kit"
     kit.mkdir(parents=True)
     (kit / "plugin.json").write_text(
-        json.dumps({"name": "agent-workflow-kit", "description": "Test kit"}),
+        json.dumps({"name": "stewardkit", "description": "Test kit"}),
         encoding="utf-8",
     )
     (kit / ".claude-plugin").mkdir()
     (kit / ".claude-plugin" / "plugin.json").write_text(
-        json.dumps({"name": "agent-workflow-kit", "skills": "./skills"}),
+        json.dumps({"name": "stewardkit", "skills": "./skills"}),
         encoding="utf-8",
     )
     (kit / "rules").mkdir()
@@ -68,11 +68,11 @@ def test_install_global_symlink_mode_installs_all_ten_harnesses_and_never_touche
     actions = install_global(kit_root=kit, home_dir=home, mode="symlink", install_all=True)
     assert all(a.action == "symlink" for a in actions)
 
-    plugin_link = home / ".gemini/config/plugins/agent-workflow-kit"
+    plugin_link = home / ".gemini/config/plugins/stewardkit"
     assert plugin_link.is_symlink()
     assert plugin_link.resolve() == kit.resolve()
 
-    assert "workflow-init" in MANAGED_SKILL_NAMES
+    assert "steward-init" in MANAGED_SKILL_NAMES
     assert len(MANAGED_SKILL_NAMES) == 4
     for rel_dir in (
         ".claude/skills",
@@ -112,7 +112,7 @@ def test_install_global_copy_mode_is_idempotent_and_excludes_git_and_pycache(
     )
     assert all(a.action == "copy" for a in first)
 
-    copied_plugin = home / ".gemini/config/plugins/agent-workflow-kit"
+    copied_plugin = home / ".gemini/config/plugins/stewardkit"
     assert copied_plugin.is_dir() and not copied_plugin.is_symlink()
     assert not (copied_plugin / ".git").exists()
     assert not (copied_plugin / "skills" / MANAGED_SKILL_NAMES[0] / "__pycache__").exists()
@@ -202,7 +202,7 @@ def test_install_global_uninstall_removes_only_managed_plugin_and_workflow_skill
     actions = install_global(kit_root=kit, home_dir=home, uninstall=True)
     assert any(a.action == "remove" for a in actions)
 
-    assert not (home / ".gemini/config/plugins/agent-workflow-kit").exists()
+    assert not (home / ".gemini/config/plugins/stewardkit").exists()
     assert other_plugin.is_dir()
 
     for rel_dir in skill_dirs:
@@ -237,21 +237,21 @@ def test_install_global_and_uninstall_dynamically_discover_additional_kit_skills
     tmp_path: Path,
 ) -> None:
     kit = _make_fake_kit(tmp_path)
-    extra = kit / "skills" / "workflow-extra-custom"
+    extra = kit / "skills" / "steward-extra-custom"
     extra.mkdir()
     (extra / "SKILL.md").write_text(
-        "---\nname: workflow-extra-custom\ndescription: Dynamically added skill\n---\n",
+        "---\nname: steward-extra-custom\ndescription: Dynamically added skill\n---\n",
         encoding="utf-8",
     )
     home = tmp_path / "home"
 
     install_global(kit_root=kit, home_dir=home, harnesses=["claude", "copilot"], mode="symlink")
-    assert (home / ".claude/skills/workflow-extra-custom").is_symlink()
-    assert (home / ".copilot/skills/workflow-extra-custom").is_symlink()
+    assert (home / ".claude/skills/steward-extra-custom").is_symlink()
+    assert (home / ".copilot/skills/steward-extra-custom").is_symlink()
 
     install_global(kit_root=kit, home_dir=home, harnesses=["claude", "copilot"], uninstall=True)
-    assert not (home / ".claude/skills/workflow-extra-custom").exists()
-    assert not (home / ".copilot/skills/workflow-extra-custom").exists()
+    assert not (home / ".claude/skills/steward-extra-custom").exists()
+    assert not (home / ".copilot/skills/steward-extra-custom").exists()
 
 
 def test_install_global_extended_harnesses_copy_mode_and_crlf_global_rules_preservation(
@@ -306,7 +306,7 @@ def test_install_global_refuses_self_destructive_symlink_without_deleting_source
     tmp_path: Path,
 ) -> None:
     home = tmp_path / "home"
-    in_place_kit = home / ".gemini/config/plugins/agent-workflow-kit"
+    in_place_kit = home / ".gemini/config/plugins/stewardkit"
     in_place_kit.parent.mkdir(parents=True)
     built = _make_fake_kit(tmp_path)
     built.rename(in_place_kit)
@@ -336,7 +336,7 @@ def test_cli_install_global_uninstall_works_without_local_kit_root(
     (custom / "SKILL.md").write_text("---\nname: my-own-skill\n---\n", encoding="utf-8")
 
     # Remove the Antigravity plugin dir first so neither find_kit_root() nor the plugin dir exists
-    plugin_dir = home / ".gemini/config/plugins/agent-workflow-kit"
+    plugin_dir = home / ".gemini/config/plugins/stewardkit"
     assert plugin_dir.is_dir()
 
     def _missing_kit_root() -> Path:
@@ -375,8 +375,8 @@ def test_find_kit_root_resolves_bundled_kit_data_and_rejects_third_party_plugin_
     (incomplete / "rules" / "AGENTS.md").unlink()
     assert not _is_kit_root(incomplete)
 
-    # Simulate wheel installation where workflow_kit/_kit_data holds bundled assets
-    fake_pkg = tmp_path / "site-packages" / "workflow_kit"
+    # Simulate wheel installation where stewardkit/_kit_data holds bundled assets
+    fake_pkg = tmp_path / "site-packages" / "stewardkit"
     fake_pkg.mkdir(parents=True)
     fake_installer_py = fake_pkg / "installer.py"
     fake_installer_py.write_text("# stub\n", encoding="utf-8")
@@ -384,7 +384,7 @@ def test_find_kit_root_resolves_bundled_kit_data_and_rejects_third_party_plugin_
     _make_fake_kit(tmp_path / "src_kit").rename(bundled)
     assert _is_kit_root(bundled)
 
-    monkeypatch.delenv("AGENT_WORKFLOW_KIT_ROOT", raising=False)
+    monkeypatch.delenv("STEWARDKIT_ROOT", raising=False)
     monkeypatch.setattr(installer_mod, "__file__", str(fake_installer_py))
     monkeypatch.chdir(third_party)
 
@@ -564,7 +564,7 @@ def test_install_global_antigravity_copy_mode_uses_strict_allowlist(tmp_path: Pa
     kit = _make_fake_kit(tmp_path)
     # Plant repo files that must NEVER leak into the copied Antigravity plugin dir
     (kit / ".env").write_text("API_KEY=secret\n", encoding="utf-8")
-    (kit / ".workflow-kit.local.toml").write_text("[workflow_kit]\n", encoding="utf-8")
+    (kit / ".stewardkit.local.toml").write_text("[stewardkit]\n", encoding="utf-8")
     (kit / "uv.lock").write_text("version = 1\n", encoding="utf-8")
     for rel_dir, rel_file in (
         (".idea", "workspace.xml"),
@@ -581,14 +581,14 @@ def test_install_global_antigravity_copy_mode_uses_strict_allowlist(tmp_path: Pa
     first = install_global(kit_root=kit, home_dir=home, harnesses=["antigravity"], mode="copy")
     assert [a.action for a in first] == ["copy"]
 
-    copied = home / ".gemini/config/plugins/agent-workflow-kit"
+    copied = home / ".gemini/config/plugins/stewardkit"
     assert (copied / "plugin.json").is_file()
     assert (copied / ".claude-plugin" / "plugin.json").is_file()
     assert (copied / "rules" / "AGENTS.md").is_file()
     for skill in MANAGED_SKILL_NAMES:
         assert (copied / "skills" / skill / "SKILL.md").is_file()
 
-    for forbidden in (".env", ".workflow-kit.local.toml", "uv.lock", ".idea", "tests", "docs", "src", "dist"):
+    for forbidden in (".env", ".stewardkit.local.toml", "uv.lock", ".idea", "tests", "docs", "src", "dist"):
         assert not (copied / forbidden).exists()
 
     # Second copy run is strictly idempotent despite extra non-allowlisted files in kit
@@ -657,7 +657,7 @@ def test_install_global_refuses_symlinked_global_rules_on_upsert_and_skips_on_un
 
     # Live symlink pointing to an external dotfile (even containing a managed block)
     live_target = dotfiles / "CLAUDE.md"
-    live_original = f"# Managed in Dotfiles\n\n{START_MARKER}\nold\n<!-- workflow-kit:end -->\n"
+    live_original = f"# Managed in Dotfiles\n\n{START_MARKER}\nold\n<!-- stewardkit:end -->\n"
     live_target.write_text(live_original, encoding="utf-8")
     claude_rules = home / ".claude" / "CLAUDE.md"
     claude_rules.parent.mkdir(parents=True)
@@ -845,7 +845,7 @@ def test_install_global_auto_detects_installed_harnesses_avoids_empty_home_pollu
     (partial_home / ".claude").mkdir(parents=True)
     detected_actions = install_global(kit_root=kit, home_dir=partial_home, mode="copy")
     assert {a.harness for a in detected_actions} == {"antigravity", "claude"}
-    assert (partial_home / ".gemini/config/plugins/agent-workflow-kit/plugin.json").is_file()
+    assert (partial_home / ".gemini/config/plugins/stewardkit/plugin.json").is_file()
     assert (partial_home / ".claude/skills" / MANAGED_SKILL_NAMES[0] / "SKILL.md").is_file()
     for untouched in (".codex", ".agents", ".copilot", ".junie", ".config", ".pi", ".qwen", ".dsh"):
         assert not (partial_home / untouched).exists()
@@ -853,7 +853,7 @@ def test_install_global_auto_detects_installed_harnesses_avoids_empty_home_pollu
     # Auto-uninstall removes only what is present and creates zero directories
     uninst_actions = install_global(kit_root=kit, home_dir=partial_home, uninstall=True)
     assert any(a.action == "remove" for a in uninst_actions)
-    assert not (partial_home / ".gemini/config/plugins/agent-workflow-kit").exists()
+    assert not (partial_home / ".gemini/config/plugins/stewardkit").exists()
     assert not (partial_home / ".claude/skills" / MANAGED_SKILL_NAMES[0]).exists()
     for untouched in (".codex", ".agents", ".copilot", ".junie", ".config", ".pi", ".qwen", ".dsh"):
         assert not (partial_home / untouched).exists()
@@ -881,7 +881,7 @@ def test_install_global_auto_detects_installed_harnesses_avoids_empty_home_pollu
         == 0
     )
     capsys.readouterr()
-    assert (all_home / ".gemini/config/plugins/agent-workflow-kit/plugin.json").is_file()
+    assert (all_home / ".gemini/config/plugins/stewardkit/plugin.json").is_file()
     assert (all_home / ".claude/skills" / MANAGED_SKILL_NAMES[0] / "SKILL.md").is_file()
     assert (all_home / ".config/goose/skills" / MANAGED_SKILL_NAMES[0] / "SKILL.md").is_file()
 
@@ -917,7 +917,7 @@ def test_install_global_refuses_overlapping_checkout_paths_across_copy_windows_a
 ) -> None:
     # 1. In-place checkout under mode="copy" and Windows mode="auto" refuses before touching .git/, src/, README.md
     home = tmp_path / "home"
-    in_place_kit = home / ".gemini" / "config" / "plugins" / "agent-workflow-kit"
+    in_place_kit = home / ".gemini" / "config" / "plugins" / "stewardkit"
     in_place_kit.parent.mkdir(parents=True)
     _make_fake_kit(tmp_path / "src_build").rename(in_place_kit)
     (in_place_kit / "src").mkdir()
@@ -953,7 +953,7 @@ def test_install_global_refuses_overlapping_checkout_paths_across_copy_windows_a
 
     # 3. kit_root inside target (checkout nested under target plugin dir) is refused without deleting parent
     parent_home = tmp_path / "parent_home"
-    plugin_target = parent_home / ".gemini" / "config" / "plugins" / "agent-workflow-kit"
+    plugin_target = parent_home / ".gemini" / "config" / "plugins" / "stewardkit"
     nested_checkout = plugin_target / "checkout"
     nested_checkout.parent.mkdir(parents=True)
     _make_fake_kit(tmp_path / "nested_build").rename(nested_checkout)
@@ -1088,7 +1088,7 @@ def test_install_global_auto_mode_uses_copy_for_bundled_kit_data_and_honors_expl
     assert actions
     assert all(a.action == "copy" for a in actions)
 
-    ag_plugin = home_bundled / ".gemini" / "config" / "plugins" / "agent-workflow-kit"
+    ag_plugin = home_bundled / ".gemini" / "config" / "plugins" / "stewardkit"
     assert ag_plugin.is_dir() and not ag_plugin.is_symlink()
     assert (ag_plugin / "plugin.json").is_file()
     for skill in MANAGED_SKILL_NAMES:
@@ -1115,7 +1115,7 @@ def test_install_global_auto_mode_uses_copy_for_bundled_kit_data_and_honors_expl
             mode="symlink",
         )
         assert all(a.action == "symlink" for a in sym_actions)
-        assert (home_explicit / ".gemini/config/plugins/agent-workflow-kit").is_symlink()
+        assert (home_explicit / ".gemini/config/plugins/stewardkit").is_symlink()
         assert (home_explicit / ".claude/skills" / MANAGED_SKILL_NAMES[0]).is_symlink()
 
         # 3. Non-bundled source checkout still selects "symlink" in mode="auto" on POSIX

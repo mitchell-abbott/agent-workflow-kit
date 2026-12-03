@@ -1,13 +1,13 @@
 {
-  "name": "agent-workflow-kit",
-  "displayName": "Agent Workflow Kit",
+  "name": "stewardkit",
+  "displayName": "StewardKit",
   "description": "Multi-harness specialist orchestration, intent-first quality bar, frozen read-only review sweeps, and findings tracking for software repositories.",
   "version": "0.1.0",
   "author": "Mitchell Abbott",
-  "repository": "https://github.com/mitchell-abbott/agent-workflow-kit",
+  "repository": "https://github.com/mitchell-abbott/stewardkit",
   "suggestedPrompts": [
-    "Use workflow-init to onboard this new or existing repository and pre-populate its workflow docs and rules.",
+    "Use steward-init to onboard this new or existing repository and pre-populate its workflow docs and rules.",
     "Run a diff-scoped review sweep on the current feature branch before merging to the default branch.",
-    "Verify intent alignment and tests-doc parity against .workflow-kit.toml for this repository."
+    "Verify intent alignment and tests-doc parity against .stewardkit.toml for this repository."
   ]
 }
