@@ -44,6 +44,9 @@ pipx install stewardkit
 
 # Or with mise
 mise use -g "pipx:stewardkit"
+
+# Or with pip (inside a virtualenv or CI)
+pip install stewardkit
 ```
 
 From GitHub `main` (unreleased changes): `uv tool install git+https://github.com/mitchell-abbott/stewardkit.git`
