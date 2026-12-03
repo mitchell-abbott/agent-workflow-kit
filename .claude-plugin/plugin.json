@@ -1,0 +1,20 @@
+{
+  "name": "agent-workflow-kit",
+  "version": "0.1.0",
+  "description": "Multi-harness specialist orchestration, intent-first quality bar, frozen read-only review sweeps, and findings tracking for software repositories.",
+  "author": {
+    "name": "Mitchell Abbott"
+  },
+  "repository": "https://github.com/mitchell-abbott/agent-workflow-kit",
+  "license": "MIT",
+  "keywords": [
+    "workflow",
+    "code-review",
+    "orchestration",
+    "multi-agent",
+    "skills",
+    "quality-bar",
+    "triage"
+  ],
+  "skills": "./skills"
+}

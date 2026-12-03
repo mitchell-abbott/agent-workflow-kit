@@ -1,0 +1,201 @@
+"""Managed-block contract templates and optional starter doc scaffolds."""
+
+from __future__ import annotations
+
+import json
+import re
+
+from workflow_kit.config import WorkflowConfig
+from workflow_kit.harnesses import RepoTarget
+from workflow_kit.markers import upsert_managed_block
+
+_EMPTY_FRONTMATTER_RE = re.compile(r"\A(---\r?\n)(---[ \t]*(?:\r?\n|\Z))")
+_FRONTMATTER_RE = re.compile(r"\A(---\r?\n)(.*?)(\r?\n---[ \t]*(?:\r?\n|\Z))", re.DOTALL)
+_APPLY_TO_LINE_RE = re.compile(r"^(applyTo\s*:).*?(\r?)$", re.MULTILINE)
+
+
+def render_copilot_frontmatter(apply_to: str) -> str:
+    """Render YAML frontmatter for `.github/instructions/workflow-kit.instructions.md`."""
+    escaped = json.dumps(apply_to)
+    return (
+        "---\n"
+        f"applyTo: {escaped}\n"
+        'description: "Project workflow rules managed by agent-workflow-kit '
+        '(specialists, branch-and-sweep, intent-first bar, test parity)."\n'
+        "---"
+    )
+
+
+def _sync_copilot_frontmatter(existing: str, apply_to: str) -> str:
+    """Keep the leading YAML frontmatter `applyTo:` synchronized with `cfg.copilot_apply_to`."""
+    escaped = json.dumps(apply_to)
+    empty_match = _EMPTY_FRONTMATTER_RE.match(existing)
+    if empty_match:
+        head, tail = empty_match.groups()
+        eol = "\r\n" if "\r\n" in head else "\n"
+        return f"{head}applyTo: {escaped}{eol}{tail}{existing[empty_match.end() :]}"
+
+    match = _FRONTMATTER_RE.match(existing)
+    if not match:
+        eol = "\r\n" if "\r\n" in existing else "\n"
+        fm = render_copilot_frontmatter(apply_to).replace("\n", eol)
+        if not existing:
+            return fm + eol
+        if existing.startswith(("\r\n", "\n")):
+            return fm + eol + existing
+        return fm + eol + eol + existing
+
+    head, body, tail = match.groups()
+    if _APPLY_TO_LINE_RE.search(body):
+        new_body = _APPLY_TO_LINE_RE.sub(
+            lambda m: f"{m.group(1)} {escaped}{m.group(2)}", body, count=1
+        )
+    else:
+        eol = "\r\n" if "\r\n" in head else "\n"
+        new_body = f"applyTo: {escaped}{eol}{body}" if body else f"applyTo: {escaped}"
+    return head + new_body + tail + existing[match.end() :]
+
+
+_RULES_BLOCK_TEMPLATE = """\
+## Workflow Contract (`agent-workflow-kit`)
+
+Read `.workflow-kit.toml` (`[workflow_kit]` `profile`, `git`, `hygiene`, `bar`, `docs`, `tests`) first; honor gitignored `.workflow-kit.local.toml` overrides (never shared rules). Light profile streamlines review/findings/nits ceremony. Keep unmanaged repo rules in one canonical file (e.g., `AGENTS.md`); point secondary harness files to it.
+
+### Specialists Do the Work
+- Per `orchestration_mode`: delegate code, tests, docs, checks, git, research, triage, and cleanup to specialists (lead orchestrates; state rare exceptions), or switch hats per phase with an isolated clean-diff review pass.
+- Follow `skills_mode` (global only; never copy into repos). If none exist and `recommended_specialist_catalog` is set, suggest optionally.
+
+### Branches & Clean Sweep Gate
+- Put new code on its own branch, never `git.default_branch`; after a clean sweep (if no sweep skill exists, ask owner), deliver per `git.delivery_mode` with `git.merge_strategy`.
+- Reviews cover only the branch diff and interaction surface (callers, readers, UI, data, docs), never whole-repo re-reads.
+
+### Intent First, The Bar & Real Cases
+- `docs.intent` is source of truth (`workflow-init` onboards repos). Gaps vs it are findings; propagate owner decisions (`docs.intent`, `docs.how_it_works`, README) in the same turn. Format timestamps per `docs.timezone` (`local` = local TZ, fallback UTC) and `docs.clock_format`.
+- **Only findings:** bugs; noisy/wrong alerts; bypassed safety rules; wrong docs; doc-reading tests (`tests.check_doc_readers`); `docs.tests` parity gaps (when `bar.require_tests_doc_parity = true`); avoidable manual owner steps.
+- Everything else (wording, style, coverage edges, refactors) is **not** a finding: if `docs.nits_dir` is set, log by category in `<nits_dir>/<category>.md` (sweep-exempt; owner's schedule).
+- When `bar.real_cases_only = true`, handle domain edge cases only with a verified real instance (entity, dates, primary source) cited beside its test in `docs.tests` (or test docstring/comment when `bar.require_tests_doc_parity = false`); drop hypotheticals, never safety/intent guards.
+
+### Fix by Class, Fresh Re-Reviewers & Coherence
+- Reviewers/repeat checkers are read-only; never edit while one runs.
+- Enumerate each failure class as failing tests under `tests.roots` (`tests.ignore_globs`); fix the whole class in one round.
+- Re-reviews use a fresh same-specialty reviewer with prior report and tests; fix re-review findings in the same round.
+- On same-spot conflicts, run a coherence check, pass both test sets, and log under "Same-spot choices" in `docs.how_it_works`.
+
+### Tests, Parity & Findings Hygiene
+- When `bar.require_tests_doc_parity = true`, map `docs.tests` 1:1 by category and `### <file>` (`workflow-kit check-tests`).
+- When `bar.no_test_figures_in_docs = true`, keep test figures only in unit tests, never `.md`; never hand-validate figures.
+- `docs.findings` tracks branch status, findings, and follow-ups; `bar.exempt_review_files` are never flagged; dropped items stay `Dropped` with reason. Zero-code/test-line rounds never re-trigger sweeps.
+
+### Anti-Loop, Owner Lock & Hygiene
+- Follow `hygiene.allow_overnight_loops` (`false` = stop at clean checkpoint). Pause on non-convergence or > `hygiene.max_followups_before_checkin` new follow-ups (`> 0`).
+- Owner lock: never narrow rules, edit `bar.protected_files` unapproved, or weaken safety guards.
+- If `hygiene.min_free_disk_gb > 0`, check free disk at `hygiene.disk_check_path` (default: repo root) before sweeps/fixes; use scratchpad `--basetemp` and clean temps. Never force-push or stage `git.blocked_staged_globs`."""
+
+
+def render_rules_block(cfg: WorkflowConfig) -> str:
+    """Render the concise, harness-agnostic workflow contract (< 4 KB).
+
+    All configurable settings point generically to `.workflow-kit.toml` rather than
+    baking concrete configured values into synced rule files.
+    """
+    _ = cfg
+    return _RULES_BLOCK_TEMPLATE
+
+
+def render_target_content(
+    target: RepoTarget,
+    existing: str | None,
+    cfg: WorkflowConfig,
+) -> str:
+    """Compute the desired file content for `target` without losing unmanaged content."""
+    block = render_rules_block(cfg)
+    if target.kind == "copilot_instructions":
+        if existing is None:
+            base = render_copilot_frontmatter(cfg.copilot_apply_to) + "\n"
+            return upsert_managed_block(base, block, path_label=target.rel_path)
+        synced = _sync_copilot_frontmatter(existing, cfg.copilot_apply_to)
+        return upsert_managed_block(synced, block, path_label=target.rel_path)
+    return upsert_managed_block(existing, block, path_label=target.rel_path)
+
+
+def render_intent_scaffold() -> str:
+    """Starter scaffold for the configured intent doc (`[workflow_kit.docs].intent`)."""
+    return (
+        "# Project Intent\n\n"
+        "Record owner-confirmed decisions about what this application must do and why.\n"
+        "Code and tests must align with this document; gaps are review findings.\n\n"
+        "## 1 Core Goals\n\n"
+        "- `1.1`: Describe the primary goal and non-negotiable behavior.\n\n"
+        "## 2 Safety & Boundaries\n\n"
+        "- `2.1`: Document hard safety guards that must never be weakened without owner approval.\n"
+    )
+
+
+def render_how_it_works_scaffold() -> str:
+    """Starter scaffold for the configured architecture/decisions doc (`[workflow_kit.docs].how_it_works`)."""
+    return (
+        "# How It Works\n\n"
+        "Record architecture, runtime behavior, and consolidated design decisions here.\n"
+        "Keep one current entry per decision aligned with `[workflow_kit.docs].intent` in `.workflow-kit.toml`.\n\n"
+        "## Architecture\n\n"
+        "- Describe the core components and data flow.\n\n"
+        "## Same-spot choices\n\n"
+        "- Record settled multi-fix resolutions here when two fixes touch the same code path.\n"
+    )
+
+
+def render_tests_scaffold(cfg: WorkflowConfig | None = None) -> str:
+    """Starter scaffold for the configured tests doc (`[workflow_kit.docs].tests`)."""
+    _ = cfg
+    return (
+        "# Tests\n\n"
+        "Every test under `[workflow_kit.tests].roots` (configured in `.workflow-kit.toml`), "
+        "with the application behavior it protects, grouped by category and `### <relative/path>` heading.\n"
+        "Update this file in the same change whenever a test is added, renamed, or removed.\n"
+        "When `[workflow_kit.bar].no_test_figures_in_docs` is `true`, keep concrete test figures inside unit tests—never in Markdown.\n\n"
+        "## 1 Core Behavior\n\n"
+        "<!-- Add `### <test_root>/test_example.py` sections and `- test_name: Behavior protected.` bullets here. -->\n"
+    )
+
+
+def render_findings_scaffold(cfg: WorkflowConfig | None = None) -> str:
+    """Starter scaffold for the configured findings doc (`[workflow_kit.docs].findings`)."""
+    _ = cfg
+    return (
+        "# Findings & Sweep Log\n\n"
+        "Tracks the active branch's review rounds, kept findings, and follow-ups.\n"
+        "Exempt from reviewer findings per `[workflow_kit.bar].exempt_review_files` in `.workflow-kit.toml`. "
+        "Never delete dropped findings—mark them `Dropped` with the reason.\n"
+        "Format timestamps per `[workflow_kit.docs].timezone` and `[workflow_kit.docs].clock_format`.\n\n"
+        "## Current Branch\n\n"
+        "| Branch | Status | Notes |\n"
+        "| --- | --- | --- |\n"
+        "| `<active-branch>` | Clean | Initialized with `agent-workflow-kit` (default branch in `[workflow_kit.git].default_branch`) |\n\n"
+        "## Kept Findings\n\n"
+        "| ID | Status | Summary |\n"
+        "| --- | --- | --- |\n"
+        "| — | — | None yet |\n"
+    )
+
+
+def scaffold_nits_readme(cfg: WorkflowConfig | None = None) -> str:
+    """Starter README scaffold for `[workflow_kit.docs].nits_dir`/README.md."""
+    _ = cfg
+    return (
+        "# Categorized Nits\n\n"
+        "Items outside **The Bar** are **not** findings and are never fixed or built for by default.\n"
+        "This folder (`[workflow_kit.docs].nits_dir` in `.workflow-kit.toml`) is exempt from review sweeps "
+        "via `[workflow_kit.bar].exempt_review_files`, never blocks merges, and is cleaned up strictly on the owner's schedule.\n\n"
+        "## Categories\n\n"
+        "Keep one Markdown file per category in this folder (never one giant `nits.md`), for example:\n\n"
+        "- `style.md` — formatting, naming, and stylistic nits\n"
+        "- `wording.md` — prose, comments, and phrasing polish\n"
+        "- `coverage.md` — non-bug edge-case test ideas\n"
+        "- `refactor.md` — optional structural cleanups\n"
+        "- `dx.md` — developer ergonomics and local workflow conveniences\n\n"
+        "## Entry Format\n\n"
+        "| Status | Location | Note |\n"
+        "| --- | --- | --- |\n"
+        "| `Open` | `path/to/file` | Concise description (respect `[workflow_kit.bar].no_test_figures_in_docs`) |\n\n"
+        "Allowed statuses: `Open`, `Done`, `Wontfix`.\n"
+    )

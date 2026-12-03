@@ -1,0 +1,23 @@
+- id: workflow-kit-sync-check
+  name: workflow-kit sync --check
+  description: Verify managed workflow blocks across configured harness rule files have zero drift.
+  entry: workflow-kit sync --check
+  language: python
+  pass_filenames: false
+  always_run: true
+
+- id: workflow-kit-check-tests
+  name: workflow-kit check-tests
+  description: Verify 1:1 parity between test files and the configured tests doc plus doc-reader checks.
+  entry: workflow-kit check-tests
+  language: python
+  pass_filenames: false
+  always_run: true
+
+- id: workflow-kit-doctor
+  name: workflow-kit doctor
+  description: Run agent-workflow-kit environment, manifest, sync, git hygiene, and test-parity diagnostics.
+  entry: workflow-kit doctor
+  language: python
+  pass_filenames: false
+  always_run: true

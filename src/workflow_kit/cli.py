@@ -1,0 +1,1107 @@
+"""Command-line interface for `agent-workflow-kit`."""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Sequence
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+from workflow_kit import __version__
+from workflow_kit.config import (
+    CONFIG_FILENAME,
+    DEFAULT_SPECIALIST_CATALOG,
+    LOCAL_CONFIG_FILENAME,
+    VALID_CLOCK_FORMATS,
+    VALID_DELIVERY_MODES,
+    VALID_MERGE_STRATEGIES,
+    VALID_ORCHESTRATION_MODES,
+    VALID_PROFILES,
+    VALID_STATE_MODES,
+    ConfigError,
+    config_to_dict,
+    detect_git_context,
+    external_state_dir,
+    find_repo_root,
+    load_config,
+    load_user_config_data,
+    resolve_config_with_sources,
+    resolve_path_strict_cycles,
+    resolve_timezone,
+    user_config_path,
+    write_user_config,
+)
+from workflow_kit.doctor import has_failures, run_doctor
+from workflow_kit.harnesses import HARNESS_SPECS, resolve_harness_paths
+from workflow_kit.installer import (
+    find_kit_root,
+    init_repo,
+    install_global,
+    sync_repo,
+    uninstall_repo,
+)
+from workflow_kit.markers import MarkerError
+from workflow_kit.test_parity import check_tests_parity, find_doc_reader_tests
+
+
+def _flatten_csv(values: Sequence[str] | None) -> list[str] | None:
+    if values is None:
+        return None
+    out: list[str] = []
+    for item in values:
+        for part in item.split(","):
+            cleaned = part.strip()
+            if cleaned:
+                out.append(cleaned)
+    return out
+
+
+def _print_table(rows: Sequence[tuple[str, str, str]]) -> None:
+    if not rows:
+        return
+    col1 = max(len(r[0]) for r in rows)
+    col2 = max(len(r[1]) for r in rows)
+    for status, label, detail in rows:
+        print(f"{status:<{col1}}  {label:<{col2}}  {detail}")
+
+
+def _emit_json(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+def _emit_error(command: str, exc: Exception, *, as_json: bool) -> int:
+    if as_json:
+        _emit_json({"ok": False, "error": str(exc)})
+    else:
+        print(f"FAIL  {command}  {exc}", file=sys.stderr)
+    return 1
+
+
+def _cmd_install_global(args: argparse.Namespace) -> int:
+    try:
+        if args.all and args.harnesses:
+            raise ValueError("cannot combine --all with --harnesses")
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser())
+            if args.home
+            else Path.home()
+        )
+        if args.kit_root:
+            kit_root = resolve_path_strict_cycles(Path(args.kit_root).expanduser())
+        else:
+            try:
+                kit_root = find_kit_root()
+            except FileNotFoundError:
+                if not args.uninstall:
+                    raise
+                installed_plugin = resolve_harness_paths(
+                    HARNESS_SPECS["antigravity"], home=home_dir
+                ).global_dir
+                if installed_plugin.is_dir():
+                    kit_root = resolve_path_strict_cycles(installed_plugin)
+                else:
+                    kit_root = home_dir / ".agent-workflow-kit-uninstall-noop"
+        harnesses = _flatten_csv(args.harnesses)
+        actions = install_global(
+            kit_root=kit_root,
+            home_dir=home_dir,
+            harnesses=harnesses,
+            mode=args.mode,
+            with_global_rules=args.with_global_rules,
+            uninstall=args.uninstall,
+            dry_run=args.dry_run,
+            install_all=args.all,
+        )
+    except (ConfigError, MarkerError, FileNotFoundError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("install-global", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json(
+            {
+                "ok": True,
+                "mode": args.mode,
+                "dry_run": bool(args.dry_run),
+                "uninstall": bool(args.uninstall),
+                "actions": [
+                    {
+                        "harness": a.harness,
+                        "action": a.action,
+                        "path": str(a.target),
+                        "detail": a.detail,
+                    }
+                    for a in actions
+                ],
+            }
+        )
+        return 0
+
+    prefix = "[dry-run] " if args.dry_run else ""
+    rows = [
+        ("PASS", f"{a.harness}:{a.action}", f"{prefix}{a.target} ({a.detail})")
+        for a in actions
+    ]
+    _print_table(rows)
+    return 0
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    try:
+        repo = resolve_path_strict_cycles(Path(args.repo).expanduser())
+        report = init_repo(
+            repo_root=repo,
+            harnesses=_flatten_csv(args.harnesses),
+            antigravity_file=args.antigravity_file,
+            junie_legacy_guidelines=args.junie_legacy_guidelines,
+            copilot_apply_to=args.copilot_apply_to,
+            recommended_specialist_catalog=args.recommended_specialist_catalog,
+            profile=args.profile,
+            orchestration_mode=args.orchestration_mode,
+            delivery_mode=args.delivery_mode,
+            require_tests_doc_parity=args.require_tests_doc_parity,
+            real_cases_only=args.real_cases_only,
+            default_branch=args.default_branch,
+            merge_strategy=args.merge_strategy,
+            min_free_disk_gb=args.min_free_disk_gb,
+            disk_check_path=args.disk_check_path,
+            timezone=args.timezone,
+            clock_format=args.clock_format,
+            nits_dir=args.nits_dir,
+            test_roots=_flatten_csv(args.test_roots),
+            scaffold_docs=args.scaffold_docs,
+            dry_run=args.dry_run,
+            force=args.force,
+            full=args.full,
+            update_gitignore=args.update_gitignore,
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("init", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json(
+            {
+                "ok": report.ok,
+                "repo": str(repo),
+                "profile": args.profile,
+                "config": str(repo / CONFIG_FILENAME),
+                "dry_run": bool(args.dry_run),
+                "scaffolded": list(report.scaffolded),
+                "gitignore_status": report.gitignore_status,
+                "actions": [
+                    {
+                        "path": res.rel_path,
+                        "action": res.status,
+                        "byte_size": res.bytes_size,
+                    }
+                    for res in report.results
+                ],
+                "errors": list(report.errors),
+            }
+        )
+        return 0 if report.ok else 1
+
+    prefix = "[dry-run] " if args.dry_run else ""
+    rows: list[tuple[str, str, str]] = [
+        ("PASS", CONFIG_FILENAME, f"{prefix}configured"),
+    ]
+    for doc in report.scaffolded:
+        rows.append(("PASS", doc, f"{prefix}scaffolded"))
+    if report.gitignore_status is not None:
+        rows.append(
+            (
+                "PASS",
+                ".gitignore",
+                f"{prefix}{report.gitignore_status} ({LOCAL_CONFIG_FILENAME})",
+            )
+        )
+    for res in report.results:
+        status = "FAIL" if res.status == "error" else "PASS"
+        rows.append((status, res.rel_path, f"{prefix}{res.status} ({res.bytes_size} bytes)"))
+    for err in report.errors:
+        rows.append(("FAIL", "error", err))
+    _print_table(rows)
+    return 0 if report.ok else 1
+
+
+def _cmd_sync(args: argparse.Namespace) -> int:
+    try:
+        repo = find_repo_root(Path(args.repo))
+        report = sync_repo(repo_root=repo, check=args.check, dry_run=args.dry_run)
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("sync", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json(
+            {
+                "ok": report.ok,
+                "repo": str(repo),
+                "check": bool(args.check),
+                "dry_run": bool(args.dry_run),
+                "actions": [
+                    {
+                        "path": res.rel_path,
+                        "action": res.status,
+                        "byte_size": res.bytes_size,
+                    }
+                    for res in report.results
+                ],
+                "errors": list(report.errors),
+            }
+        )
+        return 0 if report.ok else 1
+
+    prefix = "[dry-run] " if args.dry_run else ""
+    rows: list[tuple[str, str, str]] = []
+    for res in report.results:
+        status = "FAIL" if res.status in {"drift", "error"} else "PASS"
+        rows.append((status, res.rel_path, f"{prefix}{res.status} ({res.bytes_size} bytes)"))
+    for err in report.errors:
+        rows.append(("FAIL", "error", err))
+    _print_table(rows)
+    return 0 if report.ok else 1
+
+
+def _cmd_uninstall_repo(args: argparse.Namespace) -> int:
+    try:
+        repo = find_repo_root(Path(args.repo))
+        actions = uninstall_repo(
+            repo_root=repo,
+            remove_config=args.remove_config,
+            dry_run=args.dry_run,
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("uninstall-repo", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json(
+            {
+                "ok": True,
+                "repo": str(repo),
+                "dry_run": bool(args.dry_run),
+                "remove_config": bool(args.remove_config),
+                "actions": [
+                    {
+                        "path": a.rel_path,
+                        "action": a.action,
+                        "byte_size": a.byte_size,
+                    }
+                    for a in actions
+                ],
+            }
+        )
+        return 0
+
+    prefix = "[dry-run] " if args.dry_run else ""
+    rows = [
+        ("PASS", a.rel_path, f"{prefix}{a.action} ({a.byte_size} bytes)")
+        for a in actions
+    ]
+    _print_table(rows)
+    return 0
+
+
+def _cmd_check_tests(args: argparse.Namespace) -> int:
+    try:
+        if args.doc_readers_only and args.no_doc_reader_check:
+            raise ValueError("cannot combine --doc-readers-only with --no-doc-reader-check")
+        repo = find_repo_root(Path(args.repo))
+        docs_tests = args.tests_doc
+        test_roots = _flatten_csv(args.test_roots)
+        ignore_globs = _flatten_csv(args.ignore_globs)
+        check_doc_readers: bool | None = False if args.no_doc_reader_check else None
+
+        cfg_file = repo / CONFIG_FILENAME
+        if cfg_file.exists() or cfg_file.is_symlink():
+            cfg = load_config(repo, include_local=False, include_user=False)
+            if docs_tests is None:
+                docs_tests = cfg.docs.tests
+            if test_roots is None:
+                test_roots = cfg.tests.roots
+            if ignore_globs is None:
+                ignore_globs = cfg.tests.ignore_globs
+            if check_doc_readers is None:
+                check_doc_readers = cfg.tests.check_doc_readers
+
+        test_roots = test_roots or ["tests"]
+        ignore_globs = ignore_globs or []
+
+        if args.doc_readers_only:
+            if not repo.exists() or not repo.is_dir():
+                raise ConfigError(f"repository directory does not exist: {repo}")
+            parse_errors: list[str] = []
+            doc_readers = find_doc_reader_tests(
+                repo,
+                test_roots=test_roots,
+                ignore_globs=ignore_globs,
+                parse_errors=parse_errors,
+            )
+            ok = not doc_readers and not parse_errors
+            if args.json:
+                _emit_json(
+                    {
+                        "ok": ok,
+                        "mode": "doc-readers-only",
+                        "repo": str(repo),
+                        "doc_readers": [
+                            {
+                                "file": dr.file,
+                                "test_name": dr.test_name,
+                                "line": dr.line,
+                                "doc_ref": dr.doc_ref,
+                            }
+                            for dr in doc_readers
+                        ],
+                        "parse_errors": parse_errors,
+                    }
+                )
+                return 0 if ok else 1
+
+            summary = f"doc_readers={len(doc_readers)} parse_errors={len(parse_errors)}"
+            rows: list[tuple[str, str, str]] = [
+                ("PASS" if ok else "FAIL", "doc_readers", summary)
+            ]
+            for err in parse_errors:
+                rows.append(("FAIL", "parse_error", err))
+            for dr in doc_readers:
+                rows.append(
+                    (
+                        "FAIL",
+                        "doc_reader",
+                        f"{dr.file}::{dr.test_name} (line {dr.line}) reads {dr.doc_ref}",
+                    )
+                )
+            _print_table(rows)
+            return 0 if ok else 1
+
+        docs_tests = docs_tests or "docs/tests.md"
+        check_doc_readers = True if check_doc_readers is None else check_doc_readers
+
+        report = check_tests_parity(
+            repo_root=repo,
+            docs_tests_path=docs_tests,
+            test_roots=test_roots,
+            check_doc_readers=check_doc_readers,
+            ignore_globs=ignore_globs,
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("check-tests", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json(
+            {
+                "ok": report.ok,
+                "repo": str(repo),
+                "tests_doc": docs_tests,
+                "discovered": report.discovered_count,
+                "documented": report.documented_count,
+                "missing": list(report.missing),
+                "extra": list(report.extra),
+                "wrong_section": [
+                    {
+                        "name": ws.name,
+                        "actual_file": ws.actual_file,
+                        "documented_file": ws.documented_file,
+                        "doc_line": ws.doc_line,
+                    }
+                    for ws in report.wrong_section
+                ],
+                "duplicates": list(report.duplicates),
+                "doc_readers": [
+                    {
+                        "file": dr.file,
+                        "test_name": dr.test_name,
+                        "line": dr.line,
+                        "doc_ref": dr.doc_ref,
+                    }
+                    for dr in report.doc_readers
+                ],
+                "parse_errors": list(report.parse_errors),
+                "unsupported_test_files": list(report.unsupported_test_files),
+            }
+        )
+        return 0 if report.ok else 1
+
+    summary = (
+        f"discovered={report.discovered_count} documented={report.documented_count} "
+        f"missing={len(report.missing)} extra={len(report.extra)} "
+        f"wrong_section={len(report.wrong_section)} duplicates={len(report.duplicates)} "
+        f"doc_readers={len(report.doc_readers)}"
+    )
+    rows: list[tuple[str, str, str]] = [
+        ("PASS" if report.ok else "FAIL", "tests_parity", summary)
+    ]
+    for err in report.parse_errors:
+        rows.append(("FAIL", "parse_error", err))
+    for item in report.missing:
+        rows.append(("FAIL", "missing", item))
+    for item in report.extra:
+        rows.append(("FAIL", "extra", item))
+    for ws in report.wrong_section:
+        rows.append(
+            (
+                "FAIL",
+                "wrong_section",
+                f"{ws.name}: code={ws.actual_file}, doc={ws.documented_file} (line {ws.doc_line})",
+            )
+        )
+    for dup in report.duplicates:
+        rows.append(("FAIL", "duplicate", dup))
+    for dr in report.doc_readers:
+        rows.append(
+            (
+                "FAIL",
+                "doc_reader",
+                f"{dr.file}::{dr.test_name} (line {dr.line}) reads {dr.doc_ref}",
+            )
+        )
+    if report.discovered_count == 0 and report.unsupported_test_files:
+        sample = ", ".join(report.unsupported_test_files[:3])
+        rows.append(
+            (
+                "WARN",
+                "unsupported_lang",
+                f"0 Python/JS tests discovered, but {len(report.unsupported_test_files)} "
+                f"non-Python/JS test file(s) found ({sample}); check-tests currently parses "
+                "Python and JS/TS/TSX (disable parity checks via bar.require_tests_doc_parity = false)",
+            )
+        )
+    _print_table(rows)
+    return 0 if report.ok else 1
+
+
+def _flatten_config_items(data: dict[str, Any], prefix: str = "") -> list[tuple[str, Any]]:
+    items: list[tuple[str, Any]] = []
+    for key, val in data.items():
+        dotted = f"{prefix}.{key}" if prefix else key
+        if isinstance(val, dict):
+            items.extend(_flatten_config_items(val, dotted))
+        else:
+            items.append((dotted, val))
+    return items
+
+
+def _format_config_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return json.dumps(value, ensure_ascii=False)
+    if value == "":
+        return '""'
+    return str(value)
+
+
+def _cmd_config(args: argparse.Namespace) -> int:
+    try:
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser()) if args.home else None
+        )
+        repo = find_repo_root(Path(args.repo))
+        cfg, sources = resolve_config_with_sources(repo, home_dir=home_dir)
+        resolved_tz = resolve_timezone(cfg.docs.timezone)
+        is_git_repo, inferred_default_branch = detect_git_context(repo)
+        ext_state = (
+            str(external_state_dir(repo, home=home_dir))
+            if cfg.mode == "global" and cfg.projectless.state_mode == "external"
+            else None
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("config", exc, as_json=args.json)
+
+    cfg_dict = config_to_dict(cfg)
+    if args.json:
+        payload = {
+            "mode": cfg.mode,
+            "git_repo": is_git_repo,
+            "inferred_default_branch": inferred_default_branch,
+            "user_config": cfg.user_config_path or None,
+            "projectless": {
+                "state_mode": cfg.projectless.state_mode,
+                "exclude_paths": list(cfg.projectless.exclude_paths),
+                "external_state_dir": ext_state,
+            },
+            "profile": cfg.profile,
+            "resolved_timezone": resolved_tz,
+            "user_overrides": list(cfg.user_overrides),
+            "local_overrides": list(cfg.local_overrides),
+            "warnings": list(cfg.config_warnings),
+            "config": cfg_dict,
+            "sources": sources,
+        }
+        _emit_json(payload)
+        return 0
+
+    rows: list[tuple[str, str, str]] = [
+        ("KEY", "VALUE", "SOURCE"),
+        ("mode", cfg.mode, "detected"),
+        ("git_repo", _format_config_value(is_git_repo), "detected"),
+        ("inferred_default_branch", inferred_default_branch, "detected"),
+        ("user_config", cfg.user_config_path or "(none)", "user" if cfg.user_config_path else "none"),
+        (
+            "projectless.state_mode",
+            cfg.projectless.state_mode,
+            sources.get("projectless.state_mode", "default"),
+        ),
+        (
+            "projectless.exclude_paths",
+            _format_config_value(cfg.projectless.exclude_paths),
+            sources.get("projectless.exclude_paths", "default"),
+        ),
+    ]
+    if ext_state is not None:
+        rows.append(("projectless.external_state_dir", ext_state, "computed"))
+    for dotted, val in _flatten_config_items(cfg_dict):
+        rows.append((dotted, _format_config_value(val), sources.get(dotted, "default")))
+    rows.append(("resolved_timezone", resolved_tz, "computed"))
+    rows.append(
+        (
+            "user_overrides",
+            ", ".join(cfg.user_overrides) if cfg.user_overrides else "(none)",
+            "user" if cfg.user_overrides else "none",
+        )
+    )
+    rows.append(
+        (
+            "local_overrides",
+            ", ".join(cfg.local_overrides) if cfg.local_overrides else "(none)",
+            "local" if cfg.local_overrides else "none",
+        )
+    )
+    if cfg.config_warnings:
+        rows.append(("warnings", "; ".join(cfg.config_warnings), "warning"))
+    _print_table(rows)
+    return 0
+
+
+def _cmd_user_config_init(args: argparse.Namespace) -> int:
+    try:
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser()) if args.home else None
+        )
+        target = user_config_path(home=home_dir)
+        existed = target.exists() and not target.is_symlink()
+        written = write_user_config(
+            target,
+            profile=args.profile,
+            orchestration_mode=args.orchestration_mode,
+            delivery_mode=args.delivery_mode,
+            timezone=args.timezone,
+            clock_format=args.clock_format,
+            min_free_disk_gb=args.min_free_disk_gb,
+            state_mode=args.state_mode,
+            exclude_paths=args.exclude_path,
+            force=args.force,
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("user-config", exc, as_json=args.json)
+
+    action = "overwritten" if existed else "created"
+    if args.json:
+        _emit_json({"ok": True, "path": str(written), "action": action})
+        return 0
+    _print_table([("PASS", "user-config", f"{action} {written}")])
+    return 0
+
+
+def _cmd_user_config_path(args: argparse.Namespace) -> int:
+    try:
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser()) if args.home else None
+        )
+        target = user_config_path(home=home_dir)
+        exists = target.exists() or target.is_symlink()
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("user-config", exc, as_json=args.json)
+
+    if args.json:
+        _emit_json({"ok": True, "path": str(target), "exists": exists})
+        return 0
+    print(target)
+    return 0
+
+
+def _cmd_user_config_show(args: argparse.Namespace) -> int:
+    try:
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser()) if args.home else None
+        )
+        target = user_config_path(home=home_dir)
+        data = load_user_config_data(home_dir=home_dir)
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("user-config", exc, as_json=args.json)
+
+    if data is None:
+        if args.json:
+            _emit_json(
+                {
+                    "ok": True,
+                    "path": str(target),
+                    "exists": False,
+                    "config": None,
+                    "warnings": [],
+                }
+            )
+            return 0
+        _print_table(
+            [
+                (
+                    "PASS",
+                    "user-config",
+                    f"no user config at {target} (run `workflow-kit user-config init`)",
+                )
+            ]
+        )
+        return 0
+
+    cfg_dict = data.to_dict()
+    if args.json:
+        _emit_json(
+            {
+                "ok": True,
+                "path": str(data.path),
+                "exists": True,
+                "config": cfg_dict,
+                "warnings": list(data.warnings),
+            }
+        )
+        return 0
+
+    rows: list[tuple[str, str, str]] = [
+        ("KEY", "VALUE", "SOURCE"),
+        ("path", str(data.path), "user"),
+    ]
+    for dotted, val in _flatten_config_items(cfg_dict):
+        rows.append((dotted, _format_config_value(val), "user"))
+    if data.warnings:
+        rows.append(("warnings", "; ".join(data.warnings), "warning"))
+    _print_table(rows)
+    return 0
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    try:
+        repo = find_repo_root(Path(args.repo))
+        home_dir = (
+            resolve_path_strict_cycles(Path(args.home).expanduser()) if args.home else None
+        )
+        kit_root = (
+            resolve_path_strict_cycles(Path(args.kit_root).expanduser())
+            if args.kit_root
+            else None
+        )
+        results = run_doctor(
+            repo_root=repo,
+            home_dir=home_dir,
+            kit_root=kit_root,
+            min_free_gb=args.min_free_disk_gb,
+        )
+    except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
+        return _emit_error("doctor", exc, as_json=args.json)
+
+    ok = not has_failures(results)
+    if args.json:
+        _emit_json(
+            {
+                "ok": ok,
+                "repo": str(repo),
+                "checks": [
+                    {"name": r.name, "status": r.status, "detail": r.detail}
+                    for r in results
+                ],
+            }
+        )
+        return 0 if ok else 1
+
+    _print_table([(r.status, r.name, r.detail) for r in results])
+    return 0 if ok else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="workflow-kit",
+        description="Multi-harness workflow orchestration, sweep, and test-parity toolkit.",
+    )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    # install-global
+    p_inst = sub.add_parser(
+        "install-global",
+        help="Install or uninstall workflow-kit globally across coding harnesses.",
+    )
+    p_inst.add_argument("--kit-root", help="Path to agent-workflow-kit repo root.")
+    p_inst.add_argument("--home", help="Override user home directory (useful for testing).")
+    p_inst.add_argument(
+        "--harnesses",
+        nargs="+",
+        help="Target harnesses (antigravity, claude, codex, copilot, junie, opencode, pi, qwen, deepseek, goose).",
+    )
+    p_inst.add_argument(
+        "--all",
+        action="store_true",
+        help="Install across all 10 supported harnesses instead of only auto-detected ones.",
+    )
+    p_inst.add_argument(
+        "--mode",
+        choices=("auto", "symlink", "copy"),
+        default="auto",
+        help="Install mode (default: auto — symlink on macOS/Linux with copy fallback, copy on Windows).",
+    )
+    p_inst.add_argument(
+        "--with-global-rules",
+        action="store_true",
+        help="Also upsert managed workflow rules into global harness rules files.",
+    )
+    p_inst.add_argument(
+        "--uninstall",
+        action="store_true",
+        help=(
+            "Remove workflow-kit's global plugin and workflow skills and strip managed workflow "
+            "blocks from global harness rules files (deleting empty ones while preserving user "
+            "rules and skipping symlinked rules files) without touching other skills."
+        ),
+    )
+    p_inst.add_argument("--dry-run", action="store_true", help="Print actions without writing.")
+    p_inst.add_argument(
+        "--json",
+        action="store_true",
+        help="Output install-global actions as JSON.",
+    )
+    p_inst.set_defaults(func=_cmd_install_global)
+
+    # init
+    p_init = sub.add_parser(
+        "init",
+        help="Initialize .workflow-kit.toml and managed harness rule files in a repository.",
+    )
+    p_init.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_init.add_argument(
+        "--harnesses",
+        nargs="+",
+        help="Enabled harnesses (antigravity, claude, codex, copilot, junie, opencode, pi, qwen, deepseek, goose).",
+    )
+    p_init.add_argument(
+        "--antigravity-file",
+        choices=("AGENTS.md", "GEMINI.md"),
+        default="AGENTS.md",
+        help="Antigravity repo rule file (default: AGENTS.md).",
+    )
+    p_init.add_argument(
+        "--junie-legacy-guidelines",
+        action="store_true",
+        help="Also manage legacy .junie/guidelines.md.",
+    )
+    p_init.add_argument(
+        "--copilot-apply-to",
+        default="**",
+        help="applyTo glob for .github/instructions/workflow-kit.instructions.md (default: **).",
+    )
+    p_init.add_argument(
+        "--profile",
+        choices=VALID_PROFILES,
+        default="standard",
+        help="Workflow profile preset (light, standard, strict; default: standard).",
+    )
+    p_init.add_argument(
+        "--orchestration-mode",
+        choices=VALID_ORCHESTRATION_MODES,
+        default=None,
+        help="Orchestration mode override (auto, subagents, single-agent; default: from profile).",
+    )
+    p_init.add_argument(
+        "--delivery-mode",
+        choices=VALID_DELIVERY_MODES,
+        default=None,
+        help="Git delivery mode override (pull-request, direct-merge; default: from profile).",
+    )
+    p_init.add_argument(
+        "--require-tests-doc-parity",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Enable or disable 1:1 tests doc parity enforcement (default: from profile).",
+    )
+    p_init.add_argument(
+        "--recommended-specialist-catalog",
+        default=DEFAULT_SPECIALIST_CATALOG,
+        help="Optional recommended specialist skills catalog URL (empty string disables).",
+    )
+    p_init.add_argument(
+        "--real-cases-only",
+        action="store_true",
+        default=None,
+        help="Enable the Real Cases Only gate in .workflow-kit.toml (bar.real_cases_only).",
+    )
+    p_init.add_argument(
+        "--default-branch",
+        default="main",
+        help="Default repository branch name (default: main).",
+    )
+    p_init.add_argument(
+        "--merge-strategy",
+        choices=VALID_MERGE_STRATEGIES,
+        default="no-ff",
+        help="Preferred merge strategy after a clean sweep (default: no-ff).",
+    )
+    p_init.add_argument(
+        "--min-free-disk-gb",
+        type=float,
+        default=5.0,
+        help="Minimum free disk space in GB (0 disables check; default: 5.0).",
+    )
+    p_init.add_argument(
+        "--disk-check-path",
+        default="",
+        help="Optional explicit filesystem path to check for free disk space.",
+    )
+    p_init.add_argument(
+        "--timezone",
+        default="local",
+        help="Timezone for user-facing docs/reports ('local' or IANA name; default: local).",
+    )
+    p_init.add_argument(
+        "--clock-format",
+        choices=VALID_CLOCK_FORMATS,
+        default="12h",
+        help="Clock format for user-facing timestamps (default: 12h).",
+    )
+    p_init.add_argument(
+        "--nits-dir",
+        default=None,
+        help="Relative directory for categorized out-of-bar nits (empty string disables; default: docs/nits).",
+    )
+    p_init.add_argument(
+        "--test-roots",
+        nargs="+",
+        help="Relative directories containing tests (default: tests).",
+    )
+    p_init.add_argument(
+        "--scaffold-docs",
+        action="store_true",
+        help=(
+            "Create missing starter workflow docs (intent and how-it-works on all profiles; "
+            "findings and categorized nits README when enabled on standard/strict; and tests "
+            "when parity is enabled)."
+        ),
+    )
+    p_init.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing .workflow-kit.toml instead of failing closed.",
+    )
+    p_init.add_argument(
+        "--full",
+        action="store_true",
+        help="Emit all profile-governed keys explicitly in .workflow-kit.toml.",
+    )
+    p_init.add_argument(
+        "--update-gitignore",
+        action="store_true",
+        help="Idempotently append .workflow-kit.local.toml to .gitignore.",
+    )
+    p_init.add_argument("--dry-run", action="store_true", help="Preview without writing.")
+    p_init.add_argument(
+        "--json",
+        action="store_true",
+        help="Output init results as JSON.",
+    )
+    p_init.set_defaults(func=_cmd_init)
+
+    # config
+    p_cfg = sub.add_parser(
+        "config",
+        help="Show effective resolved configuration, mode, timezone, overrides, and provenance.",
+    )
+    p_cfg.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_cfg.add_argument("--home", help="Override user home directory.")
+    p_cfg.add_argument(
+        "--json",
+        action="store_true",
+        help="Output resolved configuration and provenance as JSON.",
+    )
+    p_cfg.set_defaults(func=_cmd_config)
+
+    # user-config
+    p_uc = sub.add_parser(
+        "user-config",
+        help="Initialize, locate, or inspect user-level workflow-kit defaults.",
+    )
+    uc_sub = p_uc.add_subparsers(dest="user_config_command", required=True)
+
+    p_uc_init = uc_sub.add_parser(
+        "init",
+        help="Create user-level config.toml with personal and Global Mode defaults.",
+    )
+    p_uc_init.add_argument(
+        "--profile",
+        choices=VALID_PROFILES,
+        default="standard",
+        help="Default Global Mode profile (light, standard, strict; default: standard).",
+    )
+    p_uc_init.add_argument(
+        "--orchestration-mode",
+        choices=VALID_ORCHESTRATION_MODES,
+        default=None,
+        help="Preferred orchestration mode (auto, subagents, single-agent).",
+    )
+    p_uc_init.add_argument(
+        "--delivery-mode",
+        choices=VALID_DELIVERY_MODES,
+        default=None,
+        help="Default Global Mode git delivery mode (pull-request, direct-merge).",
+    )
+    p_uc_init.add_argument(
+        "--timezone",
+        default="local",
+        help="Preferred timezone ('local' or IANA name; default: local).",
+    )
+    p_uc_init.add_argument(
+        "--clock-format",
+        choices=VALID_CLOCK_FORMATS,
+        default="12h",
+        help="Preferred clock format (default: 12h).",
+    )
+    p_uc_init.add_argument(
+        "--min-free-disk-gb",
+        type=float,
+        default=5.0,
+        help="Minimum free disk space in GB (0 disables check; default: 5.0).",
+    )
+    p_uc_init.add_argument(
+        "--state-mode",
+        choices=VALID_STATE_MODES,
+        default="chat",
+        help="Global Mode state storage mode (chat or external; default: chat).",
+    )
+    p_uc_init.add_argument(
+        "--exclude-path",
+        action="append",
+        default=None,
+        help="Directory path to exclude from Global Mode (repeatable).",
+    )
+    p_uc_init.add_argument("--home", help="Override user home directory.")
+    p_uc_init.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite an existing user config file instead of failing closed.",
+    )
+    p_uc_init.add_argument("--json", action="store_true", help="Output result as JSON.")
+    p_uc_init.set_defaults(func=_cmd_user_config_init)
+
+    p_uc_path = uc_sub.add_parser(
+        "path",
+        help="Print the resolved path to the user-level config.toml file.",
+    )
+    p_uc_path.add_argument("--home", help="Override user home directory.")
+    p_uc_path.add_argument("--json", action="store_true", help="Output path as JSON.")
+    p_uc_path.set_defaults(func=_cmd_user_config_path)
+
+    p_uc_show = uc_sub.add_parser(
+        "show",
+        help="Display the validated user-level config.toml settings.",
+    )
+    p_uc_show.add_argument("--home", help="Override user home directory.")
+    p_uc_show.add_argument("--json", action="store_true", help="Output config as JSON.")
+    p_uc_show.set_defaults(func=_cmd_user_config_show)
+
+    # sync
+    p_sync = sub.add_parser(
+        "sync",
+        help="Idempotently update managed workflow blocks across configured harness files.",
+    )
+    p_sync.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_sync.add_argument(
+        "--check",
+        action="store_true",
+        help="Report drift without writing and exit 1 if out of sync.",
+    )
+    p_sync.add_argument("--dry-run", action="store_true", help="Preview without writing.")
+    p_sync.add_argument("--json", action="store_true", help="Output sync results as JSON.")
+    p_sync.set_defaults(func=_cmd_sync)
+
+    # uninstall-repo
+    p_uninst = sub.add_parser(
+        "uninstall-repo",
+        help="Remove workflow-kit managed blocks from repo harness files (and optionally .workflow-kit.toml).",
+    )
+    p_uninst.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_uninst.add_argument(
+        "--remove-config",
+        action="store_true",
+        help="Also delete .workflow-kit.toml from the repository root.",
+    )
+    p_uninst.add_argument("--dry-run", action="store_true", help="Preview without writing.")
+    p_uninst.add_argument(
+        "--json",
+        action="store_true",
+        help="Output uninstall-repo actions as JSON.",
+    )
+    p_uninst.set_defaults(func=_cmd_uninstall_repo)
+
+    # check-tests
+    p_tests = sub.add_parser(
+        "check-tests",
+        help="Verify 1:1 parity between test files and the configured tests doc (default: docs/tests.md).",
+    )
+    p_tests.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_tests.add_argument("--tests-doc", help="Path to tests doc (default: config or docs/tests.md).")
+    p_tests.add_argument(
+        "--test-roots",
+        nargs="+",
+        help="Relative test root directories (default: config or tests).",
+    )
+    p_tests.add_argument(
+        "--ignore-globs",
+        nargs="+",
+        help="Glob patterns excluded from test discovery (overrides config).",
+    )
+    p_tests.add_argument(
+        "--no-doc-reader-check",
+        action="store_true",
+        help="Skip scanning Python tests for repo Markdown doc file reads.",
+    )
+    p_tests.add_argument(
+        "--doc-readers-only",
+        action="store_true",
+        help="Run only the Python doc-reader check without requiring .workflow-kit.toml or docs/tests.md.",
+    )
+    p_tests.add_argument(
+        "--json",
+        action="store_true",
+        help="Output test parity results as JSON.",
+    )
+    p_tests.set_defaults(func=_cmd_check_tests)
+
+    # doctor
+    p_doc = sub.add_parser(
+        "doctor",
+        help="Run environment, kit manifest, global install, repo sync, git, and test checks.",
+    )
+    p_doc.add_argument("repo", nargs="?", default=".", help="Target repository directory.")
+    p_doc.add_argument("--kit-root", help="Optional explicit workflow-kit root directory.")
+    p_doc.add_argument("--home", help="Override user home directory.")
+    p_doc.add_argument(
+        "--min-free-disk-gb",
+        "--min-free-gb",
+        dest="min_free_disk_gb",
+        type=float,
+        default=None,
+        help="Override configured hygiene.min_free_disk_gb threshold (0 disables).",
+    )
+    p_doc.add_argument(
+        "--json",
+        action="store_true",
+        help="Output doctor diagnostics as JSON.",
+    )
+    p_doc.set_defaults(func=_cmd_doctor)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

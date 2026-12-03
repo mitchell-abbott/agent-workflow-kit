@@ -1,0 +1,45 @@
+# Managed by agent-workflow-kit. Edit settings here and run `workflow-kit sync`.
+
+[workflow_kit]
+schema_version = 1
+profile = "strict"
+orchestration_mode = "auto"
+harnesses = ["antigravity", "claude", "codex", "copilot", "junie", "opencode", "pi", "qwen", "deepseek", "goose"]
+antigravity_file = "AGENTS.md"
+junie_legacy_guidelines = false
+copilot_apply_to = "**"
+skills_mode = "global"
+recommended_specialist_catalog = "https://github.com/msitarzewski/agency-agents"
+
+[workflow_kit.git]
+default_branch = "main"
+delivery_mode = "direct-merge"
+merge_strategy = "no-ff"
+blocked_staged_globs = [".env", ".env.*", ".workflow-kit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]
+
+[workflow_kit.hygiene]
+min_free_disk_gb = 5.0
+disk_check_path = ""
+max_followups_before_checkin = 2
+allow_overnight_loops = false
+
+[workflow_kit.bar]
+real_cases_only = false
+no_test_figures_in_docs = true
+require_tests_doc_parity = true
+protected_files = ["docs/intent.md"]
+exempt_review_files = ["docs/findings.md", "docs/nits"]
+
+[workflow_kit.docs]
+intent = "docs/intent.md"
+how_it_works = "docs/how-it-works.md"
+tests = "docs/tests.md"
+findings = "docs/findings.md"
+nits_dir = "docs/nits"
+timezone = "local"
+clock_format = "12h"
+
+[workflow_kit.tests]
+roots = ["tests"]
+check_doc_readers = true
+ignore_globs = []
