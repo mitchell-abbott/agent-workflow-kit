@@ -13,8 +13,8 @@ recommended_specialist_catalog = "https://github.com/msitarzewski/agency-agents"
 
 [workflow_kit.git]
 default_branch = "main"
-delivery_mode = "direct-merge"
-merge_strategy = "no-ff"
+delivery_mode = "pull-request"
+merge_strategy = "squash"
 blocked_staged_globs = [".env", ".env.*", ".workflow-kit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]
 
 [workflow_kit.hygiene]
