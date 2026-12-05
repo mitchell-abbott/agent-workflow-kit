@@ -6,13 +6,15 @@ Tracks active branch progress, review rounds, kept findings, and follow-ups for 
 
 | Branch | Started (CT) | Status | Next Gate |
 | --- | --- | --- | --- |
-| `docs/readme-upgrade-prompts` | Dec 5, 2026, 3:28 AM CT | In Progress | Frozen sweep & PR |
+| `docs/readme-upgrade-prompts` | Dec 5, 2026, 3:28 AM CT | Sweep Clean | Push & PR (squash merge to main) |
 
 ## Active Branch Steps & Kept Findings
 
+- **Round 1 Frozen Review (`ed24f1a`, Dec 5, 2026, 3:33 AM CT):** Frozen diff-scoped read-only review (`agency-code-reviewer`) of `docs/readme-upgrade-prompts` cleared with **0 findings** and **0 nits**.
+
 | ID | Triage | Bar | Status | Summary |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | None yet |
+| — | — | — | — | None |
 
 ## Completed Branches
 
