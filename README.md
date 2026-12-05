@@ -95,7 +95,7 @@ Install directly inside Claude Code as a user-scoped plugin (skills/plugin only 
 /plugin install stewardkit@stewardkit --scope user
 ```
 
-> **Optional specialist skills:** `stewardkit` delegates coding, testing, docs, and git work to **user-level** specialist skills. If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence).
+> **Specialist skills (`require_specialist_skills`):** `stewardkit` binds every delegated task (any domain) to a matching **user-level** specialist `SKILL.md` loaded on entry and cited (no unrelated-skill stretching or silent fallback; unmatched domains always warn the owner, pausing for approval when `require_specialist_skills = true`—default in `strict`—where `doctor` also fails if zero user specialists exist unless `--allow-missing-specialists` is passed). If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence advisory warnings when `require_specialist_skills = false`).
 
 ## How Day-to-Day Work Feels
 
@@ -133,11 +133,12 @@ Choose a preset with `stewardkit init --profile <light|standard|strict>` (defaul
 
 - **`light`** — Fast solo repos: direct merges, minimal starter docs (`intent` + `how-it-works` only), streamlined single-pass review without `docs/findings.md` or `docs/nits/` ceremony.
 - **`standard` (default)** — Balanced teams: PR delivery, full frozen sweep, categorized nits, `no_test_figures_in_docs`, and opt-in test parity disabled by default.
-- **`strict`** — High-rigor / regulated repos: requires subagent delegation, PR delivery (override with `--delivery-mode direct-merge` for solo owners), and 1:1 `docs.tests` parity enforced in `doctor`.
+- **`strict`** — High-rigor / regulated repos: requires subagent delegation and user-installed specialist skills (`require_specialist_skills = true`), PR delivery (override with `--delivery-mode direct-merge` for solo owners), and 1:1 `docs.tests` parity enforced in `doctor`.
 
 | Setting | `light` | `standard` (default) | `strict` |
 | --- | --- | --- | --- |
 | `orchestration_mode` | `"auto"` | `"auto"` | `"subagents"` |
+| `require_specialist_skills` | `false` | `false` | `true` |
 | `git.delivery_mode` | `"direct-merge"` | `"pull-request"` | `"pull-request"` |
 | `bar.require_tests_doc_parity` | `false` | `false` | `true` |
 | `bar.no_test_figures_in_docs` | `false` | `true` | `true` |
@@ -145,8 +146,8 @@ Choose a preset with `stewardkit init --profile <light|standard|strict>` (defaul
 | `hygiene.max_followups_before_checkin` | `0` | `2` | `2` |
 | `hygiene.allow_overnight_loops` | `false` | `false` | `false` |
 
-- **Effortless profile switching:** By default, `stewardkit init` omits any of the 7 keys above that match the chosen profile (`--full` writes them all). Editing `profile = "strict"` later switches every omitted key automatically; explicitly written keys stay pinned.
-- **When to run `stewardkit sync`:** Only when changing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, or after upgrading `stewardkit`. Changing `profile`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` requires **no** `sync` because managed blocks reference `.stewardkit.toml` keys generically.
+- **Effortless profile switching:** By default, `stewardkit init` omits any of the 8 keys above that match the chosen profile (`--full` writes them all). Editing `profile = "strict"` later switches every omitted key automatically; explicitly written keys stay pinned.
+- **When to run `stewardkit sync`:** Only when changing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, or after upgrading `stewardkit`. Changing `profile`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` requires **no** `sync` because managed blocks reference `.stewardkit.toml` keys generically. In Project Mode, `stewardkit config` runs a non-blocking read-only drift check (reporting `sync_drift` in `--json` and a `stewardkit sync` reminder in `warnings`, always exiting `0`, skipped in Global/Excluded modes), and `steward-orchestrate` / `steward-sweep` verify `stewardkit sync --check` during pre-flight.
 
 ## Configuration Overview (3 Files, 4 Layers)
 
@@ -194,7 +195,7 @@ state_mode = "chat"               # "chat" or "external"
 exclude_paths = ["~/scratch"]     # Silence Global Mode in throwaway folders
 ```
 
-> **See [`docs/configuration.md`](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)** for all 32 shared keys, all 14 user-level keys, validation rules, opt-in gates (`real_cases_only`, `nits_dir`, directory docs), and the complete CLI & `doctor` reference.
+> **See [`docs/configuration.md`](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)** for all 33 shared keys, all 15 user-level keys, validation rules, opt-in gates (`real_cases_only`, `nits_dir`, directory docs), and the complete CLI & `doctor` reference.
 
 ## Three Operating Modes
 
@@ -266,7 +267,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.1
       - run: uvx stewardkit sync --check --json
-      - run: uvx stewardkit doctor --json
+      # Pass --allow-missing-specialists on headless CI runners when using `strict` / `require_specialist_skills = true`
+      - run: uvx stewardkit doctor --allow-missing-specialists --json
 ```
 
 *(All 8 CLI subcommands support `--json`; `sync`, `uninstall-repo`, and `check-tests` ignore user and local configs so CI stays strictly isolated.)*

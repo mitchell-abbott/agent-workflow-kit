@@ -25,7 +25,7 @@ Layer 1: Profile & Schema Defaults        (PROFILE_DEFAULTS[profile] + schema de
     ▼
 Layer 2: User-Level Config                (~/.config/stewardkit/config.toml)
     │    • Project Mode: fills ONLY omitted keys from the 7-key personal/machine allowlist
-    │    • Global Mode:  applies all 14 user-level keys (profile, git, hygiene, docs, projectless)
+    │    • Global Mode:  applies all 15 user-level keys (profile, git, hygiene, docs, projectless)
     ▼
 Layer 3: Shared Repo Config               (.stewardkit.toml — committed, Project Mode only)
     │    • Team/CI source of truth; wins over Layer 1 and Layer 2
@@ -39,10 +39,10 @@ Layer 4: Local Repo Override              (.stewardkit.local.toml — gitignored
 | Mode (`stewardkit config`) | When It Activates | Active Layers | Repo Footprint | `external_state_dir` | `stewardkit doctor` Behavior |
 | --- | --- | --- | --- | --- | --- |
 | **`project`** | `.stewardkit.toml` exists in the repo root (always wins, even if the repo sits under `projectless.exclude_paths`) | Layer 1 -> Layer 2 (7 keys) -> Layer 3 -> Layer 4 (7 keys) | Committed `.stewardkit.toml` + managed harness shims | `null` | Runs all 10 checks (`repo_sync`, `git_hygiene`, `tests_parity` when enabled) |
-| **`global`** | Existing directory with no `.stewardkit.toml` and not matched by `projectless.exclude_paths` | Layer 1 -> Layer 2 (full 14 keys + inferred git default branch) -> Layer 4 (7 keys, if present) | **Zero** — never creates kit files in the repo | Computed when `state_mode = "external"`, else `null` | Skips `repo_sync` & `tests_parity` (`PASS`); passes `git_hygiene` on non-git scratch folders |
-| **`excluded`** | No `.stewardkit.toml` and resolved path matches `projectless.exclude_paths` | Layer 1 -> Layer 2 -> Layer 4 (workflow automation silenced) | **Zero** | `null` | Skips `repo_sync`, `git_hygiene`, and `tests_parity` (`PASS`) |
+| **`global`** | Existing directory with no `.stewardkit.toml` and not matched by `projectless.exclude_paths` | Layer 1 -> Layer 2 (full 15 keys + inferred git default branch) -> Layer 4 (7 keys, if present) | **Zero** — never creates kit files in the repo | Computed when `state_mode = "external"`, else `null` | Skips `repo_sync` & `tests_parity` (`PASS`); passes `git_hygiene` on non-git scratch folders |
+| **`excluded`** | No `.stewardkit.toml` and resolved path matches `projectless.exclude_paths` | Layer 1 -> Layer 2 -> Layer 4 (workflow automation silenced) | **Zero** | `null` | Skips `specialists`, `repo_sync`, `git_hygiene`, and `tests_parity` (`PASS`) |
 
-> **Inspect effective values anytime:** Run `stewardkit config` (or `stewardkit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `warnings`, effective values, and per-key provenance.
+> **Inspect effective values anytime:** Run `stewardkit config` (or `stewardkit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `sync_drift` (`--json`), `warnings`, effective values, and per-key provenance.
 
 ---
 
@@ -52,9 +52,10 @@ Layer 4: Local Repo Override              (.stewardkit.local.toml — gitignored
 
 ### Minimal vs. `--full` Generation & Profile Switching
 
-By default, `stewardkit init` writes a **minimal** `.stewardkit.toml` that omits any of the **7 profile-governed keys** whose value matches `PROFILE_DEFAULTS[profile]`:
+By default, `stewardkit init` writes a **minimal** `.stewardkit.toml` that omits any of the **8 profile-governed keys** whose value matches `PROFILE_DEFAULTS[profile]`:
 
 - `orchestration_mode`
+- `require_specialist_skills`
 - `git.delivery_mode`
 - `hygiene.max_followups_before_checkin`
 - `hygiene.allow_overnight_loops`
@@ -62,7 +63,7 @@ By default, `stewardkit init` writes a **minimal** `.stewardkit.toml` that omits
 - `bar.no_test_figures_in_docs`
 - `bar.require_tests_doc_parity`
 
-Because matching keys are omitted, changing `profile = "standard"` to `profile = "strict"` (or `"light"`) automatically switches all seven profile-governed defaults on the next command. Any key you write explicitly in `.stewardkit.toml` stays pinned even if you switch `profile` later. Pass `--full` to `stewardkit init` if you prefer to materialize all seven keys explicitly up front.
+Because matching keys are omitted, changing `profile = "standard"` to `profile = "strict"` (or `"light"`) automatically switches all eight profile-governed defaults on the next command. Any key you write explicitly in `.stewardkit.toml` stays pinned even if you switch `profile` later. Pass `--full` to `stewardkit init` if you prefer to materialize all eight keys explicitly up front.
 
 ### When Do I Need to Run `stewardkit sync`?
 
@@ -72,8 +73,10 @@ Synced managed blocks (`<!-- stewardkit:start --> ... <!-- stewardkit:end -->`) 
 | --- | --- | --- |
 | Changed `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, or `copilot_apply_to` | **Yes** | Adds/updates managed harness files or syncs Copilot's `applyTo:` frontmatter. |
 | Upgraded `stewardkit` to a newer version | **Yes** | Refreshes managed block wording if the template changed. |
-| Changed `profile`, `orchestration_mode`, `recommended_specialist_catalog`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` | **No** | Managed blocks reference these keys generically; changes take effect immediately. |
+| Changed `profile`, `orchestration_mode`, `require_specialist_skills`, `recommended_specialist_catalog`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` | **No** | Managed blocks reference these keys generically; changes take effect immediately. |
 | Edited `.stewardkit.local.toml` or `~/.config/stewardkit/config.toml` | **No** | `sync` reads shared `.stewardkit.toml` only (`include_local=False`, `include_user=False`). |
+
+In Project Mode, `stewardkit config` also runs a read-only, non-blocking drift check—reporting any drifted or missing managed instruction files in `sync_drift` (`--json`) and emitting an actionable `stewardkit sync` warning in `warnings` (always exiting `0`, skipped in Global/Excluded modes). `steward-orchestrate` and `steward-sweep` likewise check `stewardkit sync --check` during Project Mode pre-flight so stale shims are caught before delivery.
 
 ### Complete Annotated `.stewardkit.toml` Example
 
@@ -82,6 +85,7 @@ Synced managed blocks (`<!-- stewardkit:start --> ... <!-- stewardkit:end -->`) 
 schema_version = 1                     # Config schema version (>= 1)
 profile = "standard"                   # "light" | "standard" | "strict"
 # orchestration_mode = "auto"          # Omitted in minimal output when matching profile
+# require_specialist_skills = false    # Omitted in minimal output when matching profile
 harnesses = [
   "antigravity", "claude", "codex", "copilot", "junie",
   "opencode", "pi", "qwen", "deepseek", "goose",
@@ -131,21 +135,22 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 
 ---
 
-### Complete Key-by-Key Reference (All 32 Shared Keys)
+### Complete Key-by-Key Reference (All 33 Shared Keys)
 
-#### `[stewardkit]` (9 keys)
+#### `[stewardkit]` (10 keys)
 
 | Key | Type | Default (`light` / `standard` / `strict`) | Validation Rules | Override Scope | Example |
 | --- | --- | --- | --- | --- | --- |
 | `schema_version` | `int` | `1` (all profiles) | Integer `>= 1` (booleans rejected). Values `> 1` enable forward-compatibility mode: known keys load normally while unknown keys/tables are ignored with advisory warnings in `config` and `doctor`. | Locked to shared (also valid in user config) | `schema_version = 1` |
-| `profile` | `str` | `"standard"` (valid: `"light"`, `"standard"`, `"strict"`) | Must be one of `light`, `standard`, `strict`. Governs the 7 profile defaults when those keys are omitted. | Locked to shared (sets Global Mode preset in user config) | `profile = "strict"` |
+| `profile` | `str` | `"standard"` (valid: `"light"`, `"standard"`, `"strict"`) | Must be one of `light`, `standard`, `strict`. Governs the 8 profile defaults when those keys are omitted. | Locked to shared (sets Global Mode preset in user config) | `profile = "strict"` |
 | `orchestration_mode` | `str` | `auto` / `auto` / `subagents` | Must be `"auto"`, `"subagents"`, or `"single-agent"`. | **Local & User** | `orchestration_mode = "auto"` |
+| `require_specialist_skills` | `bool` | `false` / `false` / `true` | Boolean. Matched user-installed specialist `SKILL.md` files are always bound when delegating (loaded on entry and cited, without unrelated-skill stretching or silent fallback). When `true`, an unmatched task domain pauses for owner approval (instead of proceeding after an explicit warning when `false`), and `doctor` `specialists` fails when zero user-level specialist skills exist unless `--allow-missing-specialists` is passed. | Locked to shared (allowed in user config for Global Mode) | `require_specialist_skills = true` |
 | `harnesses` | `list[str]` | All 10 IDs (`antigravity`, `claude`, `codex`, `copilot`, `junie`, `opencode`, `pi`, `qwen`, `deepseek`, `goose`) | Non-empty list of valid harness IDs (case-insensitive, deduplicated). | Locked to shared *(triggers `sync`)* | `harnesses = ["claude", "codex", "copilot"]` |
 | `antigravity_file` | `str` | `"AGENTS.md"` (all profiles) | Must be `"AGENTS.md"` or `"GEMINI.md"`. Enforces Antigravity's `24,000`-byte cap on the target file. | Locked to shared *(triggers `sync`)* | `antigravity_file = "GEMINI.md"` |
 | `junie_legacy_guidelines` | `bool` | `false` (all profiles) | Boolean. When `true` and `junie` is enabled, also manages `.junie/guidelines.md` alongside `AGENTS.md`. | Locked to shared *(triggers `sync`)* | `junie_legacy_guidelines = true` |
 | `copilot_apply_to` | `str` | `"**"` (all profiles) | Non-empty trimmed string written into `.github/instructions/stewardkit.instructions.md` YAML frontmatter. | Locked to shared *(triggers `sync`)* | `copilot_apply_to = "src/**"` |
 | `skills_mode` | `str` | `"global"` (all profiles) | Must be `"global"`; any other value raises `ConfigError` so user specialist skills are never copied into repos. | Locked to shared | `skills_mode = "global"` |
-| `recommended_specialist_catalog` | `str` | `"https://github.com/msitarzewski/agency-agents"` (all profiles) | String (trimmed). Set to `""` to silence the advisory `specialists` suggestion in `doctor` and rules. | **Local & User** | `recommended_specialist_catalog = ""` |
+| `recommended_specialist_catalog` | `str` | `"https://github.com/msitarzewski/agency-agents"` (all profiles) | String (trimmed). Set to `""` to silence the advisory `WARN` in `doctor` when `require_specialist_skills = false` (does not bypass `FAIL` when `require_specialist_skills = true`). | **Local & User** | `recommended_specialist_catalog = ""` |
 
 #### `[stewardkit.git]` (4 keys — locked to shared in Project Mode)
 
@@ -215,7 +220,7 @@ Place an optional, gitignored `.stewardkit.local.toml` beside `.stewardkit.toml`
 
 **Locked out of `.stewardkit.local.toml` (raises `ConfigError`):**
 - Entire tables: `[stewardkit.bar]`, `[stewardkit.git]`, `[stewardkit.tests]`, and user-only `[stewardkit.projectless]`.
-- Individual keys: `schema_version`, `profile`, `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, `skills_mode`, `docs.intent`, `docs.how_it_works`, `docs.tests`, `docs.findings`, `docs.nits_dir`, and `hygiene.max_followups_before_checkin`.
+- Individual keys: `schema_version`, `profile`, `require_specialist_skills`, `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, `skills_mode`, `docs.intent`, `docs.how_it_works`, `docs.tests`, `docs.findings`, `docs.nits_dir`, and `hygiene.max_followups_before_checkin`.
 
 ### Git Hygiene, CI Isolation, & Global Mode Behavior
 
@@ -260,7 +265,7 @@ User-level config lets you set personal defaults once per machine and automatica
 - **Custom `--home` containment:** Passing `--home <dir>` ignores ambient `$XDG_CONFIG_HOME`, `$XDG_STATE_HOME`, `%APPDATA%`, and `%LOCALAPPDATA%` values pointing outside `<dir>` (including escaping or cyclic symlinks). Relative, drive-relative (`C:foo`), and root-relative (`\foo`) Windows env values always fall back safely to `<home>`.
 - **Symlink safety:** Reading `config.toml` follows valid file symlinks (supporting dotfiles repos) while rejecting broken/cyclic symlinks, directories, and broken/non-directory parent paths with `ConfigError`. Writing via `stewardkit user-config init` **always refuses** symlinked targets even with `--force`.
 
-### All 14 Allowed User-Level Keys
+### All 15 Allowed User-Level Keys
 
 | Table | Key | Type / Default | Scope in Project Mode (`.stewardkit.toml` exists) | Scope in Global Mode (no `.stewardkit.toml`) |
 | --- | --- | --- | --- | --- |
@@ -273,6 +278,7 @@ User-level config lets you set personal defaults once per machine and automatica
 | `[stewardkit.docs]` | `clock_format` | `str` (`"12h"`) | **Project Mode fallback** (if omitted in shared) | Active Global default |
 | `[stewardkit]` | `schema_version` | `int` (`1`) | Governs user config schema validation | Governs user config schema validation |
 | `[stewardkit]` | `profile` | `str` (`"standard"`) | Ignored (team shared `profile` always wins) | Selects Global Mode profile defaults |
+| `[stewardkit]` | `require_specialist_skills` | `bool` (`profile`) | Ignored (team shared config wins) | Enforces specialist skills in Global Mode & `doctor` |
 | `[stewardkit.git]` | `delivery_mode` | `str` (`profile`) | Ignored (team shared config wins) | Active Global delivery mode |
 | `[stewardkit.git]` | `blocked_staged_globs` | `list[str]` (default globs) | Ignored (team shared config wins) | Enforced by `doctor` `git_hygiene` in Global git repos |
 | `[stewardkit.hygiene]` | `max_followups_before_checkin` | `int` (`profile`) | Ignored (team shared config wins) | Active Global follow-up cap |
@@ -328,7 +334,7 @@ exclude_paths = ["~/scratch", "~/tmp"] # Silence Global Mode in throwaway direct
    - Agents follow branch-first sweeps, respect existing repo rules, run `stewardkit check-tests --doc-readers-only` on Python suites, and never create kit files inside `~/oss/upstream-lib`.
 3. **Excluded Mode (`~/scratch/quick-script` is under `exclude_paths = ["~/scratch"]` and has no `.stewardkit.toml`):**
    - `stewardkit config` reports `mode = "excluded"`.
-   - Global workflow automation stays silent, and `stewardkit doctor` skips `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
+   - Global workflow automation stays silent, and `stewardkit doctor` skips `specialists`, `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
 
 ---
 
@@ -395,6 +401,7 @@ Initialize `.stewardkit.toml`, managed harness shims, optional `.gitignore` entr
 | `repo` | `.` | Exact target repository directory (no upward walk). |
 | `--profile light\|standard\|strict` | `standard` | Workflow preset. |
 | `--orchestration-mode auto\|subagents\|single-agent` | from profile | Override `orchestration_mode`. |
+| `--require-specialist-skills` / `--no-require-specialist-skills` | from profile | Explicitly enable or disable `require_specialist_skills`. |
 | `--delivery-mode pull-request\|direct-merge` | from profile | Override `git.delivery_mode`. |
 | `--require-tests-doc-parity` / `--no-require-tests-doc-parity` | from profile | Explicitly enable or disable `bar.require_tests_doc_parity`. |
 | `--harnesses <id ...>` | all 10 | Enabled harnesses (comma- or space-separated). |
@@ -413,14 +420,14 @@ Initialize `.stewardkit.toml`, managed harness shims, optional `.gitignore` entr
 | `--test-roots <dir ...>` | `tests` | Repo-relative test roots (comma- or space-separated; `"."` allowed). |
 | `--scaffold-docs` | `false` | Create missing starter docs without overwriting existing ones (`light`: intent + how-it-works; `standard`/`strict`: adds findings + nits README when enabled; adds tests doc only when parity is enabled). |
 | `--update-gitignore` | `false` | Idempotently append `.stewardkit.local.toml` to `.gitignore` (preserves `CRLF` and POSIX mode; blocks symlinks). |
-| `--full` | `false` | Materialize all 7 profile-governed keys explicitly instead of minimal TOML. |
+| `--full` | `false` | Materialize all 8 profile-governed keys explicitly instead of minimal TOML. |
 | `--force` | `false` | Overwrite an existing `.stewardkit.toml`. |
 | `--dry-run` | `false` | Preview actions without writing. |
 | `--json` | `false` | Emit structured JSON output. |
 
 ### 3. `stewardkit config [repo]`
 
-Inspect effective operating mode (`project` / `global` / `excluded`), git context, projectless state (including `external_state_dir`), resolved timezone, active user/local overrides, schema warnings, and per-key provenance.
+Inspect effective operating mode (`project` / `global` / `excluded`), git context, projectless state (including `external_state_dir`), resolved timezone, active user/local overrides, schema and managed-instruction drift warnings, `sync_drift` (`--json`), and per-key provenance. In Project Mode, `config` runs a read-only non-blocking drift check—listing drifted or missing managed instruction files in `sync_drift` (`--json`) and adding an actionable `stewardkit sync` warning (or sync-check error detail) to `warnings` (in both table and `--json` output) while always exiting `0` (skipped with empty `sync_drift` in `--json` in Global and Excluded modes).
 
 | Flag | Default | Description |
 | --- | --- | --- |
@@ -433,7 +440,7 @@ Inspect effective operating mode (`project` / `global` / `excluded`), git contex
 Manage cross-OS user-level defaults (`~/.config/stewardkit/config.toml`).
 
 - **`stewardkit user-config init`**:
-  - Flags: `--profile light|standard|strict` (default `standard`), `--orchestration-mode auto|subagents|single-agent`, `--delivery-mode pull-request|direct-merge`, `--timezone local|<IANA>` (default `local`), `--clock-format 12h|24h` (default `12h`), `--min-free-disk-gb <float>` (default `5.0`), `--state-mode chat|external` (default `chat`), `--exclude-path <path>` (repeatable), `--home <dir>`, `--force`, `--json`.
+  - Flags: `--profile light|standard|strict` (default `standard`), `--orchestration-mode auto|subagents|single-agent`, `--require-specialist-skills` / `--no-require-specialist-skills`, `--delivery-mode pull-request|direct-merge`, `--timezone local|<IANA>` (default `local`), `--clock-format 12h|24h` (default `12h`), `--min-free-disk-gb <float>` (default `5.0`), `--state-mode chat|external` (default `chat`), `--exclude-path <path>` (repeatable), `--home <dir>`, `--force`, `--json`.
   - Fails closed if `config.toml` already exists (unless `--force`) and always refuses symlinked targets.
 - **`stewardkit user-config path`**: Flags `--home <dir>`, `--json`. Prints the resolved config path (and `exists` in JSON).
 - **`stewardkit user-config show`**: Flags `--home <dir>`, `--json`. Validates and displays current user-level settings and any forward-compat warnings.
@@ -484,6 +491,7 @@ Run full environment, manifest, install, config, sync, git hygiene, and test-par
 | `--kit-root <dir>` | auto-discovered | Explicit `stewardkit` root directory. |
 | `--home <dir>` | current home | Override user home directory. |
 | `--min-free-disk-gb <float>` (`--min-free-gb`) | config (`5.0`) | Override `hygiene.min_free_disk_gb` threshold (`0` disables). |
+| `--allow-missing-specialists` | `false` | Downgrade `specialists` `FAIL` to `WARN` when `require_specialist_skills = true` (for headless CI runners). |
 | `--json` | `false` | Emit structured JSON output. |
 
 #### Exit Codes
@@ -499,7 +507,7 @@ Run full environment, manifest, install, config, sync, git hygiene, and test-par
 | 2 | `disk_space` | `PASS` when disabled (`0`) or free space meets threshold; `WARN` when shared `.stewardkit.toml` specifies an external host `disk_check_path` (trusted only from `.stewardkit.local.toml` or user `config.toml`); `FAIL` when below threshold, invalid override, missing path, or `OSError`. |
 | 3 | `kit_manifests` | Validates `plugin.json`, `.claude-plugin/plugin.json`, `rules/AGENTS.md` (no frontmatter, `<= 24,000` bytes), and all `skills/*/SKILL.md` (`WARN` if kit root not found; `FAIL` on schema/UTF-8/read errors). |
 | 4 | `global_install` | Checks per-root completeness across all 10 harnesses (`PASS` when complete with zero broken symlinks; `WARN` when uninstalled or partial; `FAIL` on broken symlinks). |
-| 5 | `specialists` | Advisory check for user-level specialist skills (`PASS` when found or `recommended_specialist_catalog = ""`; `WARN` with catalog URL when none found; never `FAIL`). |
+| 5 | `specialists` | Checks for user-level specialist skills: `PASS` (`skipped`) in `excluded` mode; `PASS` when at least one specialist exists (or `require_specialist_skills = false` and `recommended_specialist_catalog = ""`); `FAIL` when `require_specialist_skills = true` and zero user specialists exist (even if `recommended_specialist_catalog = ""`), downgraded to `WARN` under `--allow-missing-specialists`; advisory `WARN` with catalog URL when `require_specialist_skills = false` and none found. |
 | 6 | `user_config` | Validates user-level `config.toml` (`PASS` when absent or valid with mode shown; `FAIL` on malformed TOML, repo-only/unknown keys, invalid values, directories, or broken/cyclic symlinks). |
 | 7 | `local_config` | Validates `.stewardkit.local.toml` independently (`PASS` listing active or inactive-valid overrides, or none; `FAIL` on locked keys/tables, unknown keys, invalid values, malformed TOML, or bad symlinks). |
 | * | `schema_version` *(conditional)* | Emitted only as an advisory `WARN` when `.stewardkit.toml` or user `config.toml` declares `schema_version > 1` with ignored future keys/tables. |

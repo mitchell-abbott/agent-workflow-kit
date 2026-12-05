@@ -6,6 +6,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Added profile-governed `[stewardkit].require_specialist_skills` (`false` in `light`/`standard`, `true` in `strict`; locked to shared `.stewardkit.toml` in Project Mode, configurable in user `config.toml` for Global Mode) with `--require-specialist-skills` / `--no-require-specialist-skills` CLI flags on `stewardkit init` and `stewardkit user-config init`.
+- Added `--allow-missing-specialists` to `stewardkit doctor` to downgrade the `specialists` `FAIL` check to an advisory `WARN` on headless CI runners.
+- Added non-blocking Project Mode managed-instruction drift warnings (`sync_drift` in `--json` + actionable `stewardkit sync` `warnings`, always exiting `0`, skipped in Global/Excluded modes) to `stewardkit config`, along with automatic Project Mode `stewardkit sync --check` pre-flight checks in `steward-orchestrate` and `steward-sweep`.
+
+### Changed
+
+- Updated `stewardkit doctor`'s `specialists` check to return `FAIL` when `require_specialist_skills = true` and zero user-level specialist skills are installed (even when `recommended_specialist_catalog = ""`), skip cleanly (`PASS`) in Excluded mode, and downgrade to `WARN` under `--allow-missing-specialists`.
+- Enforced domain-agnostic binding of every delegated task/subagent (any domain) to a matching user-installed specialist `SKILL.md` for that domain with mandatory load-on-entry and `Loaded skill: <name> (<path>)` citation, forbidding unrelated-skill stretching or silent fallbacks and always warning the owner when no installed specialist matches a task's domain (pausing for owner approval when `require_specialist_skills = true`, or warning explicitly before any fallback when `false`).
+- Required passing `git diff <default_branch>..HEAD` directly in the reviewer brief or a scratchpad file during frozen sweeps so read-only reviewers without shell tools never need to inspect `.git/` metadata.
+- Added a hard delivery guard forbidding merging a pull request (or bypassing checks) before all required CI/status checks pass.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

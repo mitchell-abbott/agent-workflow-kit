@@ -21,6 +21,7 @@ from stewardkit.config import (
     VALID_PROFILES,
     VALID_STATE_MODES,
     ConfigError,
+    WorkflowConfig,
     config_to_dict,
     detect_git_context,
     external_state_dir,
@@ -158,6 +159,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
             recommended_specialist_catalog=args.recommended_specialist_catalog,
             profile=args.profile,
             orchestration_mode=args.orchestration_mode,
+            require_specialist_skills=args.require_specialist_skills,
             delivery_mode=args.delivery_mode,
             require_tests_doc_parity=args.require_tests_doc_parity,
             real_cases_only=args.real_cases_only,
@@ -491,6 +493,30 @@ def _format_config_value(value: Any) -> str:
     return str(value)
 
 
+def _collect_sync_drift_warnings(
+    repo: Path,
+    cfg: WorkflowConfig,
+) -> tuple[list[str], list[str]]:
+    if cfg.mode != "project":
+        return [], []
+    try:
+        report = sync_repo(repo_root=repo, check=True, cfg=cfg)
+    except (ConfigError, MarkerError, ValueError, OSError) as exc:
+        return [], [
+            f"unable to check managed instruction sync ({exc}) — run `stewardkit sync --check`"
+        ]
+
+    drifted = [res.rel_path for res in report.results if res.status == "drift"]
+    sync_warnings: list[str] = []
+    if drifted:
+        sync_warnings.append(
+            f"managed instruction file(s) out of sync ({', '.join(drifted)}) — run `stewardkit sync`"
+        )
+    for err in report.errors:
+        sync_warnings.append(f"managed instruction sync error: {err}")
+    return drifted, sync_warnings
+
+
 def _cmd_config(args: argparse.Namespace) -> int:
     try:
         home_dir = (
@@ -508,6 +534,9 @@ def _cmd_config(args: argparse.Namespace) -> int:
     except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
         return _emit_error("config", exc, as_json=args.json)
 
+    sync_drift, sync_warnings = _collect_sync_drift_warnings(repo, cfg)
+    warnings = [*cfg.config_warnings, *sync_warnings]
+
     cfg_dict = config_to_dict(cfg)
     if args.json:
         payload = {
@@ -524,7 +553,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
             "resolved_timezone": resolved_tz,
             "user_overrides": list(cfg.user_overrides),
             "local_overrides": list(cfg.local_overrides),
-            "warnings": list(cfg.config_warnings),
+            "sync_drift": sync_drift,
+            "warnings": warnings,
             "config": cfg_dict,
             "sources": sources,
         }
@@ -567,8 +597,8 @@ def _cmd_config(args: argparse.Namespace) -> int:
             "local" if cfg.local_overrides else "none",
         )
     )
-    if cfg.config_warnings:
-        rows.append(("warnings", "; ".join(cfg.config_warnings), "warning"))
+    if warnings:
+        rows.append(("warnings", "; ".join(warnings), "warning"))
     _print_table(rows)
     return 0
 
@@ -584,6 +614,7 @@ def _cmd_user_config_init(args: argparse.Namespace) -> int:
             target,
             profile=args.profile,
             orchestration_mode=args.orchestration_mode,
+            require_specialist_skills=args.require_specialist_skills,
             delivery_mode=args.delivery_mode,
             timezone=args.timezone,
             clock_format=args.clock_format,
@@ -694,6 +725,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             home_dir=home_dir,
             kit_root=kit_root,
             min_free_gb=args.min_free_disk_gb,
+            allow_missing_specialists=args.allow_missing_specialists,
         )
     except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
         return _emit_error("doctor", exc, as_json=args.json)
@@ -810,6 +842,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_ORCHESTRATION_MODES,
         default=None,
         help="Orchestration mode override (auto, subagents, single-agent; default: from profile).",
+    )
+    p_init.add_argument(
+        "--require-specialist-skills",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require user-level specialist skills in doctor (default: from profile).",
     )
     p_init.add_argument(
         "--delivery-mode",
@@ -945,6 +983,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_ORCHESTRATION_MODES,
         default=None,
         help="Preferred orchestration mode (auto, subagents, single-agent).",
+    )
+    p_uc_init.add_argument(
+        "--require-specialist-skills",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require user-level specialist skills in Global Mode doctor (default: from profile).",
     )
     p_uc_init.add_argument(
         "--delivery-mode",
@@ -1089,6 +1133,15 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="Override configured hygiene.min_free_disk_gb threshold (0 disables).",
+    )
+    p_doc.add_argument(
+        "--allow-missing-specialists",
+        action="store_true",
+        default=False,
+        help=(
+            "Downgrade missing user-level specialist skills from FAIL to WARN when "
+            "require_specialist_skills = true (useful for headless CI runners)."
+        ),
     )
     p_doc.add_argument(
         "--json",

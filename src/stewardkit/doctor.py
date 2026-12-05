@@ -828,8 +828,13 @@ def _check_specialists(
     home_dir: Path,
     cfg: WorkflowConfig,
     kit_root: Path | None = None,
+    *,
+    allow_missing_specialists: bool = False,
 ) -> CheckResult:
-    """Advisory check for user-level specialist skills (never returns FAIL)."""
+    """Check user-level specialist skills; fails when `require_specialist_skills = true` and none exist."""
+    if cfg.mode == "excluded":
+        return CheckResult("specialists", "PASS", "skipped (excluded by user config)")
+
     managed = _managed_skill_names(kit_root)
     found_by_harness: dict[str, set[str]] = {}
 
@@ -856,6 +861,21 @@ def _check_specialists(
             f"found {len(unique_skills)} user-level specialist skill(s) across {harnesses_label}",
         )
 
+    if cfg.require_specialist_skills:
+        detail = (
+            "no user-level specialist skills found "
+            "(required by require_specialist_skills = true)"
+        )
+        if cfg.recommended_specialist_catalog:
+            detail += f"; optional recommended default: {cfg.recommended_specialist_catalog}"
+        if allow_missing_specialists:
+            return CheckResult(
+                "specialists",
+                "WARN",
+                f"{detail} [allowed via --allow-missing-specialists]",
+            )
+        return CheckResult("specialists", "FAIL", detail)
+
     if cfg.recommended_specialist_catalog:
         return CheckResult(
             "specialists",
@@ -878,6 +898,7 @@ def run_doctor(
     min_free_gb: float | None = None,
     disk_usage_fn: Callable[[Path], Any] | None = None,
     python_version_info: tuple[int, ...] | None = None,
+    allow_missing_specialists: bool = False,
 ) -> list[CheckResult]:
     """Run all stewardkit diagnostics and return ordered `CheckResult` entries."""
     raw_repo = Path(repo_root).expanduser()
@@ -969,7 +990,12 @@ def run_doctor(
         ),
         _check_kit_manifests(root, home_dir=home, kit_root=resolved_kit),
         _check_global_install(home_dir=home, kit_root=resolved_kit),
-        _check_specialists(home_dir=home, cfg=effective_cfg, kit_root=resolved_kit),
+        _check_specialists(
+            home_dir=home,
+            cfg=effective_cfg,
+            kit_root=resolved_kit,
+            allow_missing_specialists=allow_missing_specialists,
+        ),
         _check_user_config(
             uc_path,
             loaded=user_config_loaded,

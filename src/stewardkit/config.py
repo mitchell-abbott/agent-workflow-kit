@@ -51,6 +51,7 @@ VALID_CLOCK_FORMATS: tuple[str, ...] = ("12h", "24h")
 PROFILE_DEFAULTS: dict[str, dict[str, Any]] = {
     "light": {
         "orchestration_mode": "auto",
+        "require_specialist_skills": False,
         "git.delivery_mode": "direct-merge",
         "bar.require_tests_doc_parity": False,
         "bar.no_test_figures_in_docs": False,
@@ -60,6 +61,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, Any]] = {
     },
     "standard": {
         "orchestration_mode": "auto",
+        "require_specialist_skills": False,
         "git.delivery_mode": "pull-request",
         "bar.require_tests_doc_parity": False,
         "bar.no_test_figures_in_docs": True,
@@ -69,6 +71,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, Any]] = {
     },
     "strict": {
         "orchestration_mode": "subagents",
+        "require_specialist_skills": True,
         "git.delivery_mode": "pull-request",
         "bar.require_tests_doc_parity": True,
         "bar.no_test_figures_in_docs": True,
@@ -97,6 +100,7 @@ _STEWARDKIT_KEYS = frozenset(
         "schema_version",
         "profile",
         "orchestration_mode",
+        "require_specialist_skills",
         "harnesses",
         "antigravity_file",
         "junie_legacy_guidelines",
@@ -158,6 +162,7 @@ USER_ALLOWED_STEWARDKIT_KEYS = frozenset(
         "schema_version",
         "profile",
         "orchestration_mode",
+        "require_specialist_skills",
         "recommended_specialist_catalog",
         "git",
         "hygiene",
@@ -1115,6 +1120,7 @@ class WorkflowConfig:
     schema_version: int = CURRENT_SCHEMA_VERSION
     profile: str = "standard"
     orchestration_mode: str = "auto"
+    require_specialist_skills: bool = False
     harnesses: list[str] = field(default_factory=lambda: list(VALID_HARNESSES))
     antigravity_file: str = "AGENTS.md"
     junie_legacy_guidelines: bool = False
@@ -1150,6 +1156,9 @@ class WorkflowConfig:
             raise ConfigError(
                 f"orchestration_mode must be one of {allowed} (got {self.orchestration_mode!r})"
             )
+
+        if not isinstance(self.require_specialist_skills, bool):
+            raise ConfigError("require_specialist_skills must be a boolean")
 
         if not isinstance(self.harnesses, list) or not self.harnesses:
             raise ConfigError("harnesses must be a non-empty list of harness names")
@@ -1229,6 +1238,7 @@ def default_config_for_profile(profile: str = "standard") -> WorkflowConfig:
     return WorkflowConfig(
         profile=validated,
         orchestration_mode=defaults["orchestration_mode"],
+        require_specialist_skills=defaults["require_specialist_skills"],
         git=GitConfig(delivery_mode=defaults["git.delivery_mode"]),
         hygiene=HygieneConfig(
             max_followups_before_checkin=defaults["hygiene.max_followups_before_checkin"],
@@ -1499,6 +1509,7 @@ def _apply_local_overrides(base_cfg: WorkflowConfig, local_file: Path) -> Workfl
         schema_version=base_cfg.schema_version,
         profile=base_cfg.profile,
         orchestration_mode=wk_ov.get("orchestration_mode", base_cfg.orchestration_mode),
+        require_specialist_skills=base_cfg.require_specialist_skills,
         harnesses=list(base_cfg.harnesses),
         antigravity_file=base_cfg.antigravity_file,
         junie_legacy_guidelines=base_cfg.junie_legacy_guidelines,
@@ -1551,6 +1562,7 @@ class UserConfigData:
             "schema_version",
             "profile",
             "orchestration_mode",
+            "require_specialist_skills",
             "recommended_specialist_catalog",
         ):
             if key in self.wk:
@@ -1799,6 +1811,11 @@ def load_user_config_data(
             allowed = ", ".join(VALID_ORCHESTRATION_MODES)
             raise ConfigError(f"orchestration_mode must be one of {allowed} (got {om!r})")
         wk_valid["orchestration_mode"] = om
+    if "require_specialist_skills" in wk:
+        req_spec = wk["require_specialist_skills"]
+        if not isinstance(req_spec, bool):
+            raise ConfigError("require_specialist_skills must be a boolean")
+        wk_valid["require_specialist_skills"] = req_spec
     if "recommended_specialist_catalog" in wk:
         cat = wk["recommended_specialist_catalog"]
         if not isinstance(cat, str):
@@ -1874,6 +1891,7 @@ def dump_user_config(
     *,
     profile: str = "standard",
     orchestration_mode: str | None = None,
+    require_specialist_skills: bool | None = None,
     recommended_specialist_catalog: str | None = None,
     delivery_mode: str | None = None,
     blocked_staged_globs: list[str] | None = None,
@@ -1899,6 +1917,8 @@ def dump_user_config(
             raise ConfigError(
                 f"orchestration_mode must be one of {allowed} (got {orchestration_mode!r})"
             )
+    if require_specialist_skills is not None and not isinstance(require_specialist_skills, bool):
+        raise ConfigError("require_specialist_skills must be a boolean")
     if recommended_specialist_catalog is not None:
         if not isinstance(recommended_specialist_catalog, str):
             raise ConfigError("recommended_specialist_catalog must be a string")
@@ -1943,6 +1963,8 @@ def dump_user_config(
     ]
     if orchestration_mode is not None:
         lines.append(f"orchestration_mode = {_toml_str(orchestration_mode)}")
+    if require_specialist_skills is not None:
+        lines.append(f"require_specialist_skills = {_toml_bool(require_specialist_skills)}")
     if recommended_specialist_catalog is not None:
         lines.append(
             f"recommended_specialist_catalog = {_toml_str(recommended_specialist_catalog)}"
@@ -1996,6 +2018,7 @@ def write_user_config(
     *,
     profile: str = "standard",
     orchestration_mode: str | None = None,
+    require_specialist_skills: bool | None = None,
     recommended_specialist_catalog: str | None = None,
     delivery_mode: str | None = None,
     blocked_staged_globs: list[str] | None = None,
@@ -2014,6 +2037,7 @@ def write_user_config(
     content = dump_user_config(
         profile=profile,
         orchestration_mode=orchestration_mode,
+        require_specialist_skills=require_specialist_skills,
         recommended_specialist_catalog=recommended_specialist_catalog,
         delivery_mode=delivery_mode,
         blocked_staged_globs=blocked_staged_globs,
@@ -2133,7 +2157,12 @@ def _resolve_global_config(
     tests_cfg = TestsConfig()
 
     user_overrides: list[str] = []
-    for key in ("profile", "orchestration_mode", "recommended_specialist_catalog"):
+    for key in (
+        "profile",
+        "orchestration_mode",
+        "require_specialist_skills",
+        "recommended_specialist_catalog",
+    ):
         if key in u_wk:
             user_overrides.append(key)
     for key in ("delivery_mode", "blocked_staged_globs"):
@@ -2158,6 +2187,9 @@ def _resolve_global_config(
         schema_version=user_data.schema_version if user_data is not None else CURRENT_SCHEMA_VERSION,
         profile=profile,
         orchestration_mode=u_wk.get("orchestration_mode", pdef["orchestration_mode"]),
+        require_specialist_skills=u_wk.get(
+            "require_specialist_skills", pdef["require_specialist_skills"]
+        ),
         harnesses=list(VALID_HARNESSES),
         antigravity_file="AGENTS.md",
         junie_legacy_guidelines=False,
@@ -2183,6 +2215,9 @@ def _resolve_global_config(
         "schema_version": "user" if "schema_version" in u_wk else "default",
         "profile": "user" if "profile" in u_wk else "default",
         "orchestration_mode": "user" if "orchestration_mode" in u_wk else "profile",
+        "require_specialist_skills": (
+            "user" if "require_specialist_skills" in u_wk else "profile"
+        ),
         "harnesses": "default",
         "antigravity_file": "default",
         "junie_legacy_guidelines": "default",
@@ -2557,6 +2592,9 @@ def resolve_config_with_sources(
         schema_version=schema_version,
         profile=profile,
         orchestration_mode=eff_orch,
+        require_specialist_skills=wk.get(
+            "require_specialist_skills", pdef["require_specialist_skills"]
+        ),
         harnesses=wk.get("harnesses", list(VALID_HARNESSES)),
         antigravity_file=wk.get("antigravity_file", "AGENTS.md"),
         junie_legacy_guidelines=wk.get("junie_legacy_guidelines", False),
@@ -2580,6 +2618,9 @@ def resolve_config_with_sources(
         "schema_version": "shared" if "schema_version" in wk else "default",
         "profile": "shared" if "profile" in wk else "default",
         "orchestration_mode": src_orch,
+        "require_specialist_skills": (
+            "shared" if "require_specialist_skills" in wk else "profile"
+        ),
         "harnesses": "shared" if "harnesses" in wk else "default",
         "antigravity_file": "shared" if "antigravity_file" in wk else "default",
         "junie_legacy_guidelines": "shared" if "junie_legacy_guidelines" in wk else "default",
@@ -2657,6 +2698,7 @@ def config_to_dict(cfg: WorkflowConfig) -> dict[str, Any]:
         "schema_version": cfg.schema_version,
         "profile": cfg.profile,
         "orchestration_mode": cfg.orchestration_mode,
+        "require_specialist_skills": cfg.require_specialist_skills,
         "harnesses": list(cfg.harnesses),
         "antigravity_file": cfg.antigravity_file,
         "junie_legacy_guidelines": cfg.junie_legacy_guidelines,
@@ -2735,6 +2777,10 @@ def dump_config(cfg: WorkflowConfig, *, full: bool = False) -> str:
     ]
     if full or cfg.orchestration_mode != pdef["orchestration_mode"]:
         lines.append(f"orchestration_mode = {_toml_str(cfg.orchestration_mode)}")
+    if full or cfg.require_specialist_skills != pdef["require_specialist_skills"]:
+        lines.append(
+            f"require_specialist_skills = {_toml_bool(cfg.require_specialist_skills)}"
+        )
     lines.extend(
         [
             f"harnesses = {_toml_str_list(cfg.harnesses)}",
