@@ -2,7 +2,7 @@
 
 **`stewardkit` gives AI coding agents across 10 harnesses one consistent engineering workflow—branch-first discipline, adaptive specialist orchestration, an intent-first quality bar, and frozen read-only review sweeps—without bloating your repositories.** Install the workflow skills globally once per machine, pair them with thin `< 4 KB` managed repo shims (or run zero-footprint Global Mode with zero committed files), and enforce everything with a pure-stdlib Python `>=3.11` CLI.
 
-[Quickstart](#10-second-quickstart) · [Install Options](#install-options) · [Upgrading](#upgrading-stewardkit) · [Day-to-Day Workflow](#how-day-to-day-work-feels) · [Profiles](#workflow-profiles) · [Configuration](#configuration-overview-3-files-4-layers) · [Operating Modes](#three-operating-modes) · [Harnesses](#supported-harnesses) · [Recipes](#common-recipes) · [Full Config & CLI Reference](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)
+[Quickstart](#10-second-quickstart) · [Install Options](#install-options) · [AI Prompts](#ai-prompts-install--upgrade) · [Day-to-Day Workflow](#how-day-to-day-work-feels) · [Profiles](#workflow-profiles) · [Configuration](#configuration-overview-3-files-4-layers) · [Operating Modes](#three-operating-modes) · [Harnesses](#supported-harnesses) · [Recipes](#common-recipes) · [Full Config & CLI Reference](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)
 
 ## Why `stewardkit` (Hybrid Distribution)
 
@@ -97,9 +97,33 @@ Install directly inside Claude Code as a user-scoped plugin (skills/plugin only 
 
 > **Specialist skills (`require_specialist_skills`):** `stewardkit` binds every delegated task (any domain) to a matching **user-level** specialist `SKILL.md` loaded on entry and cited (no unrelated-skill stretching or silent fallback; unmatched domains always warn the owner, pausing for approval when `require_specialist_skills = true`—default in `strict`—where `doctor` also fails if zero user specialists exist unless `--allow-missing-specialists` is passed). If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence advisory warnings when `require_specialist_skills = false`).
 
-## Upgrading StewardKit
+## AI Prompts (Install & Upgrade)
 
-Copy and paste these version-agnostic prompts into your AI coding agent whenever a new `stewardkit` release ships:
+Copy and paste these version-agnostic prompts into your AI coding agent to install, onboard, or upgrade `stewardkit`:
+
+### Install StewardKit Globally (First-Time Machine Setup)
+
+```text
+Install `stewardkit` globally on this machine and configure my AI coding harnesses:
+
+1. Check Python >= 3.11 and detect my preferred package manager (`uv` preferred, otherwise Homebrew `mitchell-abbott/tap/stewardkit`, `pipx`, `mise`, or `pip`), then install `stewardkit`.
+2. Verify `stewardkit --version`.
+3. Run `stewardkit install-global` to register the global plugin, `rules/AGENTS.md`, and bundled `steward-*` skills for all detected harnesses (never copying specialist skills into project repos).
+4. Ask whether I also want zero-footprint Global Mode defaults configured via `stewardkit user-config init` (profile, timezone, `state_mode`, and any `exclude_paths`), and run it if I confirm.
+5. Run `stewardkit doctor` and report detected harnesses, global install status, and whether user-level specialist skills are installed.
+```
+
+### Onboard a Project Repository (New or Existing)
+
+```text
+Onboard this repository onto `stewardkit` using the `steward-init` skill (on a feature branch if this is an existing repo, never directly on the default branch):
+
+1. Confirm `stewardkit --version` is installed globally and read `steward-init`.
+2. Inspect the repo (existing rules, `README.md`, tests, `.gitignore`, `git log`) and ask me concisely which profile (`light`, `standard`, or `strict`) and delivery mode to use if not already clear.
+3. Run `stewardkit init --update-gitignore` (adding `--scaffold-docs` for a new repo) while preserving any existing unmanaged rules outside `<!-- stewardkit:start/end -->` byte-for-byte.
+4. Pre-populate `docs/intent.md` (tagging inferred items `(Inferred — confirm)`), `docs/how-it-works.md`, and `docs/tests.md` (if parity is enabled) from real code and history—no blank stubs.
+5. Verify with `stewardkit config`, `stewardkit sync --check`, `stewardkit doctor`, and (if parity enabled) `stewardkit check-tests`, then surface any `(Inferred — confirm)` intent items for my review.
+```
 
 ### Upgrade StewardKit Globally (Once per Machine)
 

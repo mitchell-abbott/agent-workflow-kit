@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Added version-agnostic copy-paste AI upgrade prompts (global machine upgrade and project repository sync) under `Upgrading StewardKit` in `README.md`.
+- Added four version-agnostic copy-paste AI prompts (global install, repository onboarding, global upgrade, and project repository sync) under `AI Prompts (Install & Upgrade)` in `README.md`.
 
 ## [0.3.0] - 2026-12-05
 
