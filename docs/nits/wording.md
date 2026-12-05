@@ -5,3 +5,4 @@ Optional prose, comments, and phrasing polish outside **The Bar** (sweep-exempt;
 | Status | Location | Note |
 | --- | --- | --- |
 | `Open` | `docs/configuration.md:157` | Tighten `"unanchored patterns without / match both basename and repo-relative path"` to `"unanchored patterns without / match the filename (basename) at any depth"` (logged Dec 5, 2026, 1:08 AM CT). |
+| `Open` | `docs/tests.md:173` | Optionally mention trailing `/.` and `**/` directory-only guards in the description for `test_blocked_staged_globs_negation_order_and_nested_paths` (logged Dec 5, 2026, 1:13 AM CT). |
