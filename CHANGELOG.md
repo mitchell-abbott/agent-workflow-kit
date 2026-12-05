@@ -6,9 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Added
 
 - Added segment-aware gitignore-style `!` negation allowlist support to `git.blocked_staged_globs` (evaluated in order with last-match-wins semantics, preserving duplicate order for re-blocking; `*`/`?`/`[...]` match within a single path segment without crossing `/`, `**` crosses directory segments, leading `/` or `./` anchors to the repo root, trailing `/` matches directory contents, and empty or anchor/dot-only patterns are rejected with `ConfigError`).
+- Documented `pip install stewardkit` and Homebrew tap (`brew install mitchell-abbott/tap/stewardkit`) installation options in `README.md`.
 
 ### Changed
 
