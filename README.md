@@ -2,7 +2,7 @@
 
 **`stewardkit` gives AI coding agents across 10 harnesses one consistent engineering workflow—branch-first discipline, adaptive specialist orchestration, an intent-first quality bar, and frozen read-only review sweeps—without bloating your repositories.** Install the workflow skills globally once per machine, pair them with thin `< 4 KB` managed repo shims (or run zero-footprint Global Mode with zero committed files), and enforce everything with a pure-stdlib Python `>=3.11` CLI.
 
-[Quickstart](#10-second-quickstart) · [Install Options](#install-options) · [Day-to-Day Workflow](#how-day-to-day-work-feels) · [Profiles](#workflow-profiles) · [Configuration](#configuration-overview-3-files-4-layers) · [Operating Modes](#three-operating-modes) · [Harnesses](#supported-harnesses) · [Recipes](#common-recipes) · [Full Config & CLI Reference](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)
+[Quickstart](#10-second-quickstart) · [Install Options](#install-options) · [Upgrading](#upgrading-stewardkit) · [Day-to-Day Workflow](#how-day-to-day-work-feels) · [Profiles](#workflow-profiles) · [Configuration](#configuration-overview-3-files-4-layers) · [Operating Modes](#three-operating-modes) · [Harnesses](#supported-harnesses) · [Recipes](#common-recipes) · [Full Config & CLI Reference](https://github.com/mitchell-abbott/stewardkit/blob/main/docs/configuration.md)
 
 ## Why `stewardkit` (Hybrid Distribution)
 
@@ -96,6 +96,33 @@ Install directly inside Claude Code as a user-scoped plugin (skills/plugin only 
 ```
 
 > **Specialist skills (`require_specialist_skills`):** `stewardkit` binds every delegated task (any domain) to a matching **user-level** specialist `SKILL.md` loaded on entry and cited (no unrelated-skill stretching or silent fallback; unmatched domains always warn the owner, pausing for approval when `require_specialist_skills = true`—default in `strict`—where `doctor` also fails if zero user specialists exist unless `--allow-missing-specialists` is passed). If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence advisory warnings when `require_specialist_skills = false`).
+
+## Upgrading StewardKit
+
+Copy and paste these version-agnostic prompts into your AI coding agent whenever a new `stewardkit` release ships:
+
+### Upgrade StewardKit Globally (Once per Machine)
+
+```text
+Upgrade my local `stewardkit` installation to the latest version and refresh global harness assets:
+
+1. Detect how `stewardkit` is installed on this machine (`uv tool`, Homebrew, `pipx`, `mise`, or `pip`) and upgrade whichever install(s) exist.
+2. Verify `stewardkit --version` reflects the new release.
+3. Run `stewardkit install-global` to refresh the global plugin, `rules/AGENTS.md`, and bundled `steward-*` skills for all detected harnesses (without touching unrelated user skills or config).
+4. Report the upgraded version, refreshed harnesses, and any warnings.
+```
+
+### Upgrade & Sync a Project Repository
+
+```text
+Sync this repository to the latest installed `stewardkit` version on a feature branch (never directly on the default branch), following `steward-orchestrate` and `steward-sweep`:
+
+1. Check `stewardkit --version` and run `stewardkit config` (inspect `warnings` / `--json` `sync_drift`).
+2. Run `stewardkit sync` to update the managed `<!-- stewardkit:start/end -->` blocks across all configured harness instruction files while preserving unmanaged project rules outside the markers byte-for-byte.
+3. Review `.stewardkit.toml` against any new defaults or schema warnings without overwriting intentional project overrides.
+4. If `.pre-commit-config.yaml` or CI workflows exist, update any `stewardkit` hook `rev` to the installed version and ensure headless CI `stewardkit doctor` steps pass `--allow-missing-specialists` when `require_specialist_skills = true`.
+5. Verify `stewardkit sync --check`, `stewardkit doctor`, and (when `bar.require_tests_doc_parity = true`) `stewardkit check-tests`, then run the branch sweep and deliver per `git.delivery_mode` (never merge before all required CI/status checks pass).
+```
 
 ## How Day-to-Day Work Feels
 
