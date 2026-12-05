@@ -761,16 +761,18 @@ def normalize_blocked_staged_glob_pattern(
 ) -> tuple[bool, bool, bool, tuple[str, ...]]:
     """Parse a `git.blocked_staged_globs` entry into `(negated, anchored, dir_only, segments)`.
 
-    Normalizes separators to `/`, drops empty and `.` segments, and records leading `!`
-    negation, root anchoring (leading `/` or `./`), and trailing `/` directory-only rules.
+    Normalizes separators to `/`, drops empty and `.` segments, detects leading `!`
+    negation, treats any `/` except trailing slashes as anchoring the rule to repo root,
+    and treats trailing `/` or `/.` as directory-only rules.
     """
     negated = pattern.startswith("!")
     raw_pat = pattern[1:] if negated else pattern
     if not raw_pat.strip():
         return negated, False, False, ()
     pat_norm = raw_pat.replace("\\", "/")
-    anchored = pat_norm.startswith("/") or pat_norm.startswith("./")
-    dir_only = pat_norm.endswith("/")
+    stripped_trailing = pat_norm.rstrip("/")
+    anchored = "/" in stripped_trailing
+    dir_only = pat_norm.endswith("/") or stripped_trailing.endswith("/.")
     segments = tuple(seg for seg in pat_norm.split("/") if seg and seg != ".")
     return negated, anchored, dir_only, segments
 

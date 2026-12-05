@@ -592,11 +592,14 @@ def matches_blocked_staged_glob(path_str: str, patterns: Sequence[str]) -> bool:
             continue
         pat_segs = tuple(seg.lower() for seg in raw_segs)
         if dir_only:
-            if anchored or len(pat_segs) > 1:
-                effective_segs = (*pat_segs, "**")
+            if len(rel_segments) < 2:
+                matched = False
             else:
-                effective_segs = ("**", *pat_segs, "**")
-            matched = _match_glob_segments(rel_segments, effective_segs)
+                if anchored or len(pat_segs) > 1:
+                    effective_segs = (*pat_segs, "**")
+                else:
+                    effective_segs = ("**", *pat_segs, "**")
+                matched = _match_glob_segments(rel_segments, effective_segs)
         elif not anchored and len(pat_segs) == 1:
             if pat_segs[0] == "**":
                 matched = True

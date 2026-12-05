@@ -1451,6 +1451,21 @@ def test_blocked_staged_globs_negation_order_and_nested_paths() -> None:
     assert matches_blocked_staged_glob("a", ["a/**"]) is False
     assert matches_blocked_staged_glob("a/b", ["a/**"]) is True
 
+    # 10. Directory-only rules never match 1-segment root files; trailing `/.` and interior `/` anchor cleanly
+    assert matches_blocked_staged_glob(".env", [".env", "!**/"]) is True
+    assert matches_blocked_staged_glob(".env", [".env", "!/**/"]) is True
+    assert matches_blocked_staged_glob("README.md", ["**/"]) is False
+    assert matches_blocked_staged_glob("README.md", ["/**/"]) is False
+    assert matches_blocked_staged_glob("apps/web/.env", [".env", "!**/"]) is False
+    assert matches_blocked_staged_glob("prod/dev/secret.key", ["*.key", "!dev/./"]) is True
+    assert matches_blocked_staged_glob("dev/mock.key", ["*.key", "!dev/./"]) is False
+    assert matches_blocked_staged_glob("apps/prod/.env", [".env", "!.env/."]) is True
+    assert matches_blocked_staged_glob(".env", [".env", "!.env/."]) is True
+    assert matches_blocked_staged_glob(".env/mock.key", ["*.key", "!.env/."]) is False
+    assert matches_blocked_staged_glob("a/foo.", ["a/foo."]) is True
+    assert matches_blocked_staged_glob("a/foo./bar", ["a/foo."]) is False
+    assert matches_blocked_staged_glob("apps/secrets/token.txt", ["secrets///"]) is True
+
 
 def test_doctor_git_hygiene_allows_env_example_and_honors_negation_rules(tmp_path: Path) -> None:
     kit, home, repo = _setup_healthy_repo(tmp_path)
