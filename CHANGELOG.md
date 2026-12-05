@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - Updated `stewardkit doctor`'s `specialists` check to return `FAIL` when `require_specialist_skills = true` and zero user-level specialist skills are installed (even when `recommended_specialist_catalog = ""`), skip cleanly (`PASS`) in Excluded mode, and downgrade to `WARN` under `--allow-missing-specialists`.
-- Enforced binding of delegated subagents to matching user-installed specialist `SKILL.md` files (forbidding generic skill-less subagents and pausing if zero user specialist skills exist when `require_specialist_skills = true`), requiring load-on-entry and `Loaded skill: <name> (<path>)` citation in every subagent reply.
+- Enforced domain-agnostic binding of every delegated task/subagent (any domain) to a matching user-installed specialist `SKILL.md` for that domain with mandatory load-on-entry and `Loaded skill: <name> (<path>)` citation, forbidding unrelated-skill stretching or silent fallbacks and always warning the owner when no installed specialist matches a task's domain (pausing for owner approval when `require_specialist_skills = true`, or warning explicitly before any fallback when `false`).
 - Required passing `git diff <default_branch>..HEAD` directly in the reviewer brief or a scratchpad file during frozen sweeps so read-only reviewers without shell tools never need to inspect `.git/` metadata.
 - Added a hard delivery guard forbidding merging a pull request (or bypassing checks) before all required CI/status checks pass.
 

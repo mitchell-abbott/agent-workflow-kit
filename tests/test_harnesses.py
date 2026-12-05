@@ -251,8 +251,15 @@ def test_rendered_rules_block_stays_compact_and_points_generically_to_config() -
     assert "steward-init" in base_block
     assert "stewardkit check-tests" in base_block
     assert ".stewardkit.toml" in base_block
+    assert (
+        "bind every delegated task/subagent (any domain) to a matching user-installed specialist `SKILL.md`"
+        in base_block
+    )
+    assert "bind delegated roles (" not in base_block
     assert "read that `SKILL.md` first and cite the loaded skill" in base_block
-    assert "never invent generic skill-less subagents" in base_block
+    assert "never invent generic skill-less subagents when a match exists" in base_block
+    assert "If no installed specialist matches a task's domain, warn the owner" in base_block
+    assert "pause for approval when `require_specialist_skills = true`" in base_block
     assert "Never merge a PR before all required CI/status checks pass." in base_block
 
     # Every configurable setting across all sections is referenced generically by key

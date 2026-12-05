@@ -28,9 +28,10 @@ Check effective `profile` and `orchestration_mode` (`auto` | `subagents` | `sing
 
 #### Subagent Delegation (when active)
 
-- **Installed-skill binding (`require_specialist_skills`):** Match every delegated role (code/engineering, tests/QA, docs/`docs.findings`/`docs.nits_dir`, architecture/conflicts, code review, independent triage distinct from reviewer, git, research, DevOps/cleanup) to a user-installed specialist `SKILL.md` whenever available (never copy skills into repos; suggest `recommended_specialist_catalog` optionally if none exist). When `require_specialist_skills = true` (default in `strict`), **forbid** generic skill-less subagents and **pause** to notify the owner if zero user specialist skills exist.
-- **Mandatory load-on-entry & citation:** Pass the exact `SKILL.md` path in the subagent's brief/system prompt and require reading that `SKILL.md` first (fresh subagents do not auto-load from a passive mention) and citing `Loaded skill: <name> (<path>)` in its reply. Lead verifies every reply confirms the loaded skill; an uncited reply is incomplete.
-- **Lead only orchestrates:** select specialists, enforce order/freezes/hygiene, talk to the owner, run quick read-only checks (`git status`, free disk), and record owner rules in the canonical rules file. Fold small edits into the next specialist's brief; state why if a rare exception occurs.
+- **Installed-skill binding (`require_specialist_skills`):** Bind every delegated task/subagent (any domain) to a matching user-installed specialist `SKILL.md` for that domain (independent triage uses a specialist distinct from the reviewer; never copy skills to repos); never stretch an unrelated skill or silently fall back to a generic skill-less subagent.
+- **Missing domain specialist:** Always warn the owner (name the unmatched domain; suggest `recommended_specialist_catalog` if non-empty): if `require_specialist_skills = true` (`strict` default), warn and pause for owner approval before proceeding; if `false` (`light`/`standard`), warn explicitly before any fallback/generic subagent (never silent).
+- **Load-on-entry & citation:** Pass the exact `SKILL.md` path in the brief/system prompt; require reading it first (passive mentions don't auto-load) and citing `Loaded skill: <name> (<path>)`. Lead verifies every reply; uncited replies are incomplete.
+- **Lead only orchestrates:** pick specialists, enforce order/freezes/hygiene, talk to owner, run quick read-only checks (`git status`, free disk), and update canonical rules. Fold small edits into the next specialist's brief; state why on rare exceptions.
 
 #### Phased Single-Agent Fallback
 
@@ -55,7 +56,7 @@ Prevent drift by keeping project-specific rules (outside `<!-- stewardkit:start/
 
 ## Pitfalls
 
-- **Generic skill-less subagents or passive skill mentions:** never invent generic subagents when a matching installed `SKILL.md` exists (or at all when `require_specialist_skills = true` — pause if none exist), or mention a skill passively without requiring load-on-entry and `Loaded skill: <name> (<path>)` citation.
+- **Stretching, silent fallbacks, or passive mentions:** never stretch an unrelated skill, silently fall back to a generic subagent, skip warning on an unmatched domain (and pausing if `require_specialist_skills = true`), or omit load-on-entry and `Loaded skill: <name> (<path>)` citation.
 - **Fabricated delegation or lead-session edits:** never claim subagent reviews in single-agent mode or make "quick" lead edits when subagents are active.
 - **Duplicating unmanaged rules:** keep one canonical rules file (`AGENTS.md`) and point secondary harness files to it.
 - **Skipping coherence checks or overlapping writers:** causes silent clobbers and mutually undoing fixes.
@@ -64,7 +65,7 @@ Prevent drift by keeping project-specific rules (outside `<!-- stewardkit:start/
 ## Verification
 
 1. Work lives on a feature branch (not `git.default_branch`).
-2. Execution matched `profile`, `orchestration_mode`, and `require_specialist_skills` without fabricated delegation, and delegated subagents loaded and cited their matched user-installed `SKILL.md`.
+2. Execution matched `profile`, `orchestration_mode`, and `require_specialist_skills` without fabricated delegation: delegated tasks loaded/cited a matching user-installed specialist `SKILL.md` for that domain, or warned owner (pausing for approval if `true`).
 3. Free disk at `hygiene.disk_check_path` meets `hygiene.min_free_disk_gb` (`> 0`).
 4. Any same-spot choice passes both test sets and is logged under **"Same-spot choices"** in `docs.how_it_works`.
 5. Zero files blocked by `git.blocked_staged_globs` (honoring ordered `!` negations) are staged; all temp copies/`--basetemp` dirs are deleted.

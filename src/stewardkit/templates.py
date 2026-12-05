@@ -62,8 +62,8 @@ _RULES_BLOCK_TEMPLATE = """\
 Read `.stewardkit.toml` (`[stewardkit]` `profile`, `git`, `hygiene`, `bar`, `docs`, `tests`) first; honor gitignored `.stewardkit.local.toml` overrides (never shared rules). Light profile streamlines review/findings/nits ceremony. Keep unmanaged repo rules in one canonical file (e.g., `AGENTS.md`); point secondary harness files to it.
 
 ### Specialists Do the Work
-- Per `orchestration_mode`: bind delegated roles (code, tests, docs, checks, git, research, triage, review, cleanup) to a matched user-installed specialist `SKILL.md`; subagents must read that `SKILL.md` first and cite the loaded skill; never invent generic skill-less subagents when one exists (lead orchestrates; state rare exceptions), or switch hats per phase with an isolated clean-diff review pass.
-- Follow `skills_mode` (global only; never copy into repos); honor `require_specialist_skills`. If none exist and `recommended_specialist_catalog` is set, suggest optionally.
+- Per `orchestration_mode`: bind every delegated task/subagent (any domain) to a matching user-installed specialist `SKILL.md`; subagents must read that `SKILL.md` first and cite the loaded skill; never invent generic skill-less subagents when a match exists (lead orchestrates; state rare exceptions), or switch hats per phase with an isolated clean-diff review pass.
+- `skills_mode`: global only (never copy into repos). If no installed specialist matches a task's domain, warn the owner (pause for approval when `require_specialist_skills = true`; suggest `recommended_specialist_catalog` if set).
 
 ### Branches & Clean Sweep Gate
 - Put new code on its own branch, never `git.default_branch`; after a clean sweep (if no sweep skill exists, ask owner), deliver per `git.delivery_mode` with `git.merge_strategy`. Never merge a PR before all required CI/status checks pass.
