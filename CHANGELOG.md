@@ -8,7 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Added gitignore-style `!` negation allowlist support to `git.blocked_staged_globs` (evaluated in order with last-match-wins semantics, preserving duplicate order for re-blocking, matching both repo-relative paths and basenames, anchoring patterns prefixed with `/` to the repo root, and rejecting bare `"!"` entries with `ConfigError`).
+- Added segment-aware gitignore-style `!` negation allowlist support to `git.blocked_staged_globs` (evaluated in order with last-match-wins semantics, preserving duplicate order for re-blocking; `*`/`?`/`[...]` match within a single path segment without crossing `/`, `**` crosses directory segments, leading `/` or `./` anchors to the repo root, trailing `/` matches directory contents, and empty or anchor/dot-only patterns are rejected with `ConfigError`).
 
 ### Changed
 

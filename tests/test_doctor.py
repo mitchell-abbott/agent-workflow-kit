@@ -1413,6 +1413,44 @@ def test_blocked_staged_globs_negation_order_and_nested_paths() -> None:
     assert matches_blocked_staged_glob(".env.example", ["!.env.example"]) is False
     assert matches_blocked_staged_glob("README.md", ["!.env.example"]) is False
 
+    # 7. Segment boundaries prevent wildcard negation safety bypasses across `/`
+    assert matches_blocked_staged_glob("apps/prod/.env.example", [".env.*", "!/*.example"]) is True
+    assert matches_blocked_staged_glob("dev-ops/prod/live.pem", ["*.pem", "!/dev-*.pem"]) is True
+    assert (
+        matches_blocked_staged_glob("apps/dev/prod/secret.key", ["*.key", "!apps/dev/*.key"])
+        is True
+    )
+    assert matches_blocked_staged_glob("apps/dev/mock.key", ["*.key", "!apps/dev/*.key"]) is False
+    assert (
+        matches_blocked_staged_glob("apps/dev/prod/mock.key", ["*.key", "!apps/dev/**/*.key"])
+        is False
+    )
+    assert (
+        matches_blocked_staged_glob("apps/dev/mock.key", ["*.key", "!apps/dev/**/*.key"]) is False
+    )
+
+    # 8. False-positive regressions: root-anchored wildcard and directory names matching `.env.*`
+    assert matches_blocked_staged_glob("tests/fixtures/mock.key", ["/*.key"]) is False
+    assert (
+        matches_blocked_staged_glob(".env.templates/README.md", DEFAULT_BLOCKED_STAGED_GLOBS)
+        is False
+    )
+
+    # 9. Leading `./`, `/./`, directory-trailing `/`, and trailing `/**` semantics
+    assert matches_blocked_staged_glob(".env", ["./.env"]) is True
+    assert matches_blocked_staged_glob("./.env", ["./.env"]) is True
+    assert matches_blocked_staged_glob("/./.env", ["/.env"]) is True
+    assert matches_blocked_staged_glob("apps/web/.env", ["./.env"]) is False
+    assert matches_blocked_staged_glob(".env.example", [".env.*", "!./.env.example"]) is False
+    assert matches_blocked_staged_glob("apps/prod/.env.example", [".env.*", "!./.env.example"]) is True
+    assert matches_blocked_staged_glob("secrets/token.txt", ["secrets/"]) is True
+    assert matches_blocked_staged_glob("apps/secrets/nested/token.txt", ["secrets/"]) is True
+    assert matches_blocked_staged_glob("secrets", ["secrets/"]) is False
+    assert matches_blocked_staged_glob("apps/secrets/token.txt", ["/secrets/"]) is False
+    assert matches_blocked_staged_glob("secrets/nested/token.txt", ["/secrets/"]) is True
+    assert matches_blocked_staged_glob("a", ["a/**"]) is False
+    assert matches_blocked_staged_glob("a/b", ["a/**"]) is True
+
 
 def test_doctor_git_hygiene_allows_env_example_and_honors_negation_rules(tmp_path: Path) -> None:
     kit, home, repo = _setup_healthy_repo(tmp_path)

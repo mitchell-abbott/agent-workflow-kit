@@ -756,6 +756,25 @@ def _validate_timezone(value: Any) -> str:
     return tz
 
 
+def normalize_blocked_staged_glob_pattern(
+    pattern: str,
+) -> tuple[bool, bool, bool, tuple[str, ...]]:
+    """Parse a `git.blocked_staged_globs` entry into `(negated, anchored, dir_only, segments)`.
+
+    Normalizes separators to `/`, drops empty and `.` segments, and records leading `!`
+    negation, root anchoring (leading `/` or `./`), and trailing `/` directory-only rules.
+    """
+    negated = pattern.startswith("!")
+    raw_pat = pattern[1:] if negated else pattern
+    if not raw_pat.strip():
+        return negated, False, False, ()
+    pat_norm = raw_pat.replace("\\", "/")
+    anchored = pat_norm.startswith("/") or pat_norm.startswith("./")
+    dir_only = pat_norm.endswith("/")
+    segments = tuple(seg for seg in pat_norm.split("/") if seg and seg != ".")
+    return negated, anchored, dir_only, segments
+
+
 @dataclass
 class GitConfig:
     """Git branch, delivery, merge, and staging hygiene rules (`[stewardkit.git]`)."""
@@ -792,10 +811,13 @@ class GitConfig:
             dedupe=False,
         )
         for idx, entry in enumerate(self.blocked_staged_globs):
-            if entry.startswith("!") and not entry[1:].strip():
-                raise ConfigError(
-                    f"git.blocked_staged_globs[{idx}] negation pattern must not be empty"
-                )
+            negated, _anchored, _dir_only, segments = normalize_blocked_staged_glob_pattern(entry)
+            if not segments:
+                if negated:
+                    raise ConfigError(
+                        f"git.blocked_staged_globs[{idx}] negation pattern must not be empty"
+                    )
+                raise ConfigError(f"git.blocked_staged_globs[{idx}] pattern must not be empty")
 
 
 @dataclass

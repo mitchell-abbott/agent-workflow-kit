@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import namedtuple
 import errno
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -2197,30 +2198,60 @@ def test_blocked_staged_globs_default_order_preservation_and_empty_negation_reje
     assert uc_data is not None
     assert uc_data.git["blocked_staged_globs"] == ordered_rules
 
-    # 3. Bare "!" and whitespace-only negation "!   " raise ConfigError in project and user configs
-    for bad_pattern in ("!", "!   "):
+    # 3. Empty, whitespace-only, and anchor/dot-only negation or positive patterns raise ConfigError
+    empty_negations = ("!", "!   ", "!/", "!\\", "!///", "!./", "!.", "!/./")
+    empty_positives = ("/", "\\", "///", "./", ".", "/.")
+
+    for idx, bad_pattern in enumerate(empty_negations):
         with pytest.raises(ConfigError, match="negation pattern must not be empty"):
             GitConfig(blocked_staged_globs=[".env.*", bad_pattern])
 
-        bad_repo = tmp_path / f"bad_repo_{len(bad_pattern)}"
+        bad_repo = tmp_path / f"bad_neg_repo_{idx}"
         bad_repo.mkdir()
         (bad_repo / CONFIG_FILENAME).write_text(
-            f'[stewardkit]\n[stewardkit.git]\nblocked_staged_globs = [".env.*", "{bad_pattern}"]\n',
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
             encoding="utf-8",
         )
         with pytest.raises(ConfigError, match="negation pattern must not be empty"):
             load_config(bad_repo, include_user=False)
 
-        bad_home = tmp_path / f"bad_home_{len(bad_pattern)}"
+    for idx, bad_pattern in enumerate(empty_positives):
+        with pytest.raises(ConfigError, match="pattern must not be empty"):
+            GitConfig(blocked_staged_globs=[".env.*", bad_pattern])
+
+        bad_repo = tmp_path / f"bad_pos_repo_{idx}"
+        bad_repo.mkdir()
+        (bad_repo / CONFIG_FILENAME).write_text(
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match="pattern must not be empty"):
+            load_config(bad_repo, include_user=False)
+
+    # User-level config rejects bare, whitespace, and anchor/dot-only entries (negated & positive)
+    for idx, (bad_pattern, expected_msg) in enumerate(
+        (
+            ("!", "negation pattern must not be empty"),
+            ("!   ", "negation pattern must not be empty"),
+            ("!/", "negation pattern must not be empty"),
+            ("!./", "negation pattern must not be empty"),
+            ("/", "pattern must not be empty"),
+            ("./", "pattern must not be empty"),
+        )
+    ):
+        bad_home = tmp_path / f"bad_home_{idx}"
         bad_uc = user_config_path(home=bad_home, env={}, platform="linux")
-        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+        with pytest.raises(ConfigError, match=expected_msg):
             write_user_config(bad_uc, blocked_staged_globs=[".env.*", bad_pattern])
         bad_uc.parent.mkdir(parents=True, exist_ok=True)
         bad_uc.write_text(
-            f'[stewardkit]\n[stewardkit.git]\nblocked_staged_globs = [".env.*", "{bad_pattern}"]\n',
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
             encoding="utf-8",
         )
-        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+        with pytest.raises(ConfigError, match=expected_msg):
             load_user_config_data(home_dir=bad_home, env={}, platform="linux")
 
 
