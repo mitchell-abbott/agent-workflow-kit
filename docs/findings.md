@@ -6,13 +6,15 @@ Tracks active branch progress, review rounds, kept findings, and follow-ups for 
 
 | Branch | Started (CT) | Status | Next Gate |
 | --- | --- | --- | --- |
-| `release/v0.3.0` | Dec 5, 2026, 2:58 AM CT | Preparing v0.3.0 Release | Frozen sweep & release PR |
+| `release/v0.3.0` | Dec 5, 2026, 2:58 AM CT | Sweep Clean | Push, release PR, CI, & v0.3.0 tag |
 
 ## Active Branch Steps & Kept Findings
 
+- **Round 1 Frozen Review (`56eb06e`, Dec 5, 2026, 3:02 AM CT):** Frozen diff-scoped read-only review (`agency-code-reviewer`) of `release/v0.3.0` cleared with **0 findings** and **0 nits**.
+
 | ID | Triage | Bar | Status | Summary |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | None yet |
+| — | — | — | — | None |
 
 ## Completed Branches
 
