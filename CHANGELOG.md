@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Added gitignore-style `!` negation allowlist support to `git.blocked_staged_globs` (evaluated in order with last-match-wins semantics, preserving duplicate order for re-blocking, matching both repo-relative paths and basenames, anchoring patterns prefixed with `/` to the repo root, and rejecting bare `"!"` entries with `ConfigError`).
+
+### Changed
+
+- Updated `DEFAULT_BLOCKED_STAGED_GLOBS` to include `"!.env.example"` immediately after `".env.*"` (replacing the previous hardcoded `.env.example`/`.env.sample`/`.env.template` exemption in `doctor` `git_hygiene`) so `.env.example` templates can be staged by default while `.env` and secret `.env.*` variants remain blocked.
+
 ## [0.1.0] - 2026-12-02
 
 ### Added

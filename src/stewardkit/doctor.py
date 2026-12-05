@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import fnmatch
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import subprocess
 import sys
@@ -37,8 +37,6 @@ from stewardkit.harnesses import (
 )
 from stewardkit.installer import MANAGED_SKILL_NAMES, _is_kit_root, find_kit_root, sync_repo
 from stewardkit.test_parity import check_tests_parity, find_unsupported_language_test_files
-
-_ALLOWED_ENV_SAMPLES = frozenset({".env.example", ".env.sample", ".env.template"})
 
 
 @dataclass(frozen=True)
@@ -538,18 +536,37 @@ def _check_repo_sync(
     )
 
 
-def _matches_blocked_staged_glob(path_str: str, patterns: list[str]) -> bool:
+def matches_blocked_staged_glob(path_str: str, patterns: Sequence[str]) -> bool:
+    """Return True if `path_str` is blocked by ordered `patterns` (with `!` negation, last match wins)."""
     rel = path_str.replace("\\", "/")
-    name = Path(rel).name
+    while rel.startswith("./"):
+        rel = rel[2:]
+    rel = rel.lstrip("/")
+    name = PurePosixPath(rel).name
     name_lower = name.lower()
     rel_lower = rel.lower()
+
+    blocked = False
     for pattern in patterns:
-        pat_lower = pattern.lower()
-        if name_lower in _ALLOWED_ENV_SAMPLES and pat_lower == ".env.*":
+        negated = pattern.startswith("!")
+        raw_pat = pattern[1:] if negated else pattern
+        pat_norm = raw_pat.replace("\\", "/")
+        anchored = pat_norm.startswith("/")
+        pat_body = pat_norm.lstrip("/").lower()
+        if not pat_body:
             continue
-        if fnmatch.fnmatch(name_lower, pat_lower) or fnmatch.fnmatch(rel_lower, pat_lower):
-            return True
-    return False
+        if anchored:
+            matched = fnmatch.fnmatchcase(rel_lower, pat_body)
+        else:
+            matched = fnmatch.fnmatchcase(name_lower, pat_body) or fnmatch.fnmatchcase(
+                rel_lower, pat_body
+            )
+        if matched:
+            blocked = not negated
+    return blocked
+
+
+_matches_blocked_staged_glob = matches_blocked_staged_glob
 
 
 def _check_git_hygiene(repo_root: Path, cfg: WorkflowConfig) -> CheckResult:
@@ -588,7 +605,7 @@ def _check_git_hygiene(repo_root: Path, cfg: WorkflowConfig) -> CheckResult:
     bad_staged = [
         line.strip()
         for line in staged.stdout.splitlines()
-        if line.strip() and _matches_blocked_staged_glob(line.strip(), cfg.git.blocked_staged_globs)
+        if line.strip() and matches_blocked_staged_glob(line.strip(), cfg.git.blocked_staged_globs)
     ]
     if bad_staged:
         return CheckResult(

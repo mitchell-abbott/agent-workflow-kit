@@ -81,6 +81,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, Any]] = {
 DEFAULT_BLOCKED_STAGED_GLOBS: tuple[str, ...] = (
     ".env",
     ".env.*",
+    "!.env.example",
     LOCAL_CONFIG_FILENAME,
     "*.db",
     "*.sqlite",
@@ -661,6 +662,7 @@ def _validate_str_list(
     allow_empty: bool = True,
     rel_paths: bool = False,
     allow_dot: bool = False,
+    dedupe: bool = True,
 ) -> list[str]:
     if not isinstance(value, list):
         raise ConfigError(f"{field_name} must be a list of strings")
@@ -673,7 +675,9 @@ def _validate_str_list(
             entry = _validate_rel_path(item, f"{field_name}[{idx}]", allow_dot=allow_dot)
         else:
             entry = _validate_nonempty_str(item, f"{field_name}[{idx}]")
-        if entry not in seen:
+        if not dedupe:
+            cleaned.append(entry)
+        elif entry not in seen:
             seen.add(entry)
             cleaned.append(entry)
     return cleaned
@@ -785,7 +789,13 @@ class GitConfig:
             self.blocked_staged_globs,
             "git.blocked_staged_globs",
             allow_empty=True,
+            dedupe=False,
         )
+        for idx, entry in enumerate(self.blocked_staged_globs):
+            if entry.startswith("!") and not entry[1:].strip():
+                raise ConfigError(
+                    f"git.blocked_staged_globs[{idx}] negation pattern must not be empty"
+                )
 
 
 @dataclass

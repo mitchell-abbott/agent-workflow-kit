@@ -12,6 +12,7 @@ import pytest
 from stewardkit.cli import main
 from stewardkit.config import (
     CONFIG_FILENAME,
+    DEFAULT_BLOCKED_STAGED_GLOBS,
     DEFAULT_SPECIALIST_CATALOG,
     LOCAL_CONFIG_FILENAME,
     ConfigError,
@@ -20,7 +21,13 @@ from stewardkit.config import (
     write_config,
     write_user_config,
 )
-from stewardkit.doctor import has_failures, run_doctor, validate_kit_manifests
+from stewardkit.doctor import (
+    _matches_blocked_staged_glob,
+    has_failures,
+    matches_blocked_staged_glob,
+    run_doctor,
+    validate_kit_manifests,
+)
 from stewardkit.harnesses import ANTIGRAVITY_MAX_RULE_BYTES
 from stewardkit.installer import MANAGED_SKILL_NAMES, init_repo, install_global
 
@@ -1342,6 +1349,127 @@ def test_doctor_codex_partial_halves_across_agents_and_codex_roots_reports_warn(
     global_complete = next(r for r in res_complete if r.name == "global_install")
     assert global_complete.status == "PASS"
     assert "codex" in global_complete.detail
+
+
+def test_blocked_staged_globs_negation_order_and_nested_paths() -> None:
+    assert _matches_blocked_staged_glob is matches_blocked_staged_glob
+
+    # 1. Default globs block .env and real env variants across root, nested POSIX, and Windows paths
+    for blocked_path in (
+        ".env",
+        ".env.local",
+        ".env.production",
+        ".ENV.LOCAL",
+        "apps/web/.env",
+        "apps/web/.env.local",
+        "apps/web/.env.production",
+        "apps\\web\\.env.local",
+    ):
+        assert matches_blocked_staged_glob(blocked_path, DEFAULT_BLOCKED_STAGED_GLOBS) is True, (
+            blocked_path
+        )
+
+    # 2. Default globs allow .env.example (case-insensitive, root and nested POSIX/Windows paths)
+    for allowed_path in (
+        ".env.example",
+        ".ENV.EXAMPLE",
+        "apps/web/.env.example",
+        "apps\\web\\.env.example",
+    ):
+        assert matches_blocked_staged_glob(allowed_path, DEFAULT_BLOCKED_STAGED_GLOBS) is False, (
+            allowed_path
+        )
+
+    # 3. Re-blocking after negation follows last-match-wins semantics
+    reblock_exact = [".env.*", "!.env.example", ".env.example"]
+    assert matches_blocked_staged_glob(".env.example", reblock_exact) is True
+    assert matches_blocked_staged_glob("apps/web/.env.example", reblock_exact) is True
+
+    reblock_glob = [".env.*", "!.env.example", ".env.*"]
+    assert matches_blocked_staged_glob(".env.example", reblock_glob) is True
+    assert matches_blocked_staged_glob("apps/web/.env.example", reblock_glob) is True
+
+    reblock_scoped = [".env.*", "!.env.example", "apps/prod/.env.example"]
+    assert matches_blocked_staged_glob(".env.example", reblock_scoped) is False
+    assert matches_blocked_staged_glob("apps/web/.env.example", reblock_scoped) is False
+    assert matches_blocked_staged_glob("apps/prod/.env.example", reblock_scoped) is True
+
+    negate_before_block = ["!.env.example", ".env.*"]
+    assert matches_blocked_staged_glob(".env.example", negate_before_block) is True
+
+    # 4. Path-scoped negation allows only the matching subpath
+    scoped_negation = [".env.*", "!apps/web/.env.example"]
+    assert matches_blocked_staged_glob("apps/web/.env.example", scoped_negation) is False
+    assert matches_blocked_staged_glob("apps/api/.env.example", scoped_negation) is True
+    assert matches_blocked_staged_glob(".env.example", scoped_negation) is True
+
+    # 5. Root-anchored negation allows only the repo-root file, not nested copies
+    root_anchored = [".env.*", "!/.env.example"]
+    assert matches_blocked_staged_glob(".env.example", root_anchored) is False
+    assert matches_blocked_staged_glob("./.env.example", root_anchored) is False
+    assert matches_blocked_staged_glob("apps/web/.env.example", root_anchored) is True
+
+    # 6. Negation on an unmatched path stays unblocked
+    assert matches_blocked_staged_glob(".env.example", ["!.env.example"]) is False
+    assert matches_blocked_staged_glob("README.md", ["!.env.example"]) is False
+
+
+def test_doctor_git_hygiene_allows_env_example_and_honors_negation_rules(tmp_path: Path) -> None:
+    kit, home, repo = _setup_healthy_repo(tmp_path)
+    disk_ok = lambda _p: _DiskUsage(100 * 1024**3, 50 * 1024**3, 50 * 1024**3)
+
+    # 1. With default config, staging root and nested .env.example passes git_hygiene
+    (repo / ".env.example").write_text("API_URL=https://example.com\n", encoding="utf-8")
+    (repo / "apps" / "web").mkdir(parents=True)
+    (repo / "apps" / "web" / ".env.example").write_text("NEXT_PUBLIC_APP=demo\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "-f", ".env.example", "apps/web/.env.example"],
+        check=True,
+        capture_output=True,
+    )
+    res_allowed = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    assert next(r for r in res_allowed if r.name == "git_hygiene").status == "PASS"
+
+    # 2. Staging real .env files fails git_hygiene naming the offending path
+    for bad_rel in (".env", ".env.local", ".env.production", "apps/web/.env.local"):
+        bad_file = repo / bad_rel
+        bad_file.parent.mkdir(parents=True, exist_ok=True)
+        bad_file.write_text("SECRET=value\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "-C", str(repo), "add", "-f", bad_rel],
+            check=True,
+            capture_output=True,
+        )
+        res_bad = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+        git_bad = next(r for r in res_bad if r.name == "git_hygiene")
+        assert git_bad.status == "FAIL", bad_rel
+        assert bad_rel in git_bad.detail
+        subprocess.run(
+            ["git", "-C", str(repo), "reset", "HEAD", "--", bad_rel],
+            check=True,
+            capture_output=True,
+        )
+        bad_file.unlink()
+
+    # 3. Custom ordered negation + scoped re-block honors last-match-wins end-to-end
+    cfg = load_config(repo, home_dir=home)
+    cfg.git.blocked_staged_globs = [".env.*", "!.env.example", "apps/prod/.env.example"]
+    write_config(repo, cfg)
+    res_custom_ok = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    assert next(r for r in res_custom_ok if r.name == "git_hygiene").status == "PASS"
+
+    (repo / "apps" / "prod").mkdir(parents=True)
+    (repo / "apps" / "prod" / ".env.example").write_text("PROD_KEY=placeholder\n", encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(repo), "add", "-f", "apps/prod/.env.example"],
+        check=True,
+        capture_output=True,
+    )
+    res_custom_fail = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    git_custom_fail = next(r for r in res_custom_fail if r.name == "git_hygiene")
+    assert git_custom_fail.status == "FAIL"
+    assert "apps/prod/.env.example" in git_custom_fail.detail
+
 
 
 

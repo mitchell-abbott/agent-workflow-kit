@@ -2173,6 +2173,58 @@ def test_assert_contained_path_rejects_foreign_windows_drives_and_unc_without_pr
         ), probed
 
 
+def test_blocked_staged_globs_default_order_preservation_and_empty_negation_rejection(
+    tmp_path: Path,
+) -> None:
+    # 1. Default blocked_staged_globs includes "!.env.example" immediately after ".env.*"
+    env_glob_idx = DEFAULT_BLOCKED_STAGED_GLOBS.index(".env.*")
+    assert DEFAULT_BLOCKED_STAGED_GLOBS[env_glob_idx + 1] == "!.env.example"
+
+    # 2. GitConfig and TOML round-trips preserve ordered duplicates (no silent deduplication)
+    ordered_rules = [".env.*", "!.env.example", ".env.*"]
+    git_cfg = GitConfig(blocked_staged_globs=ordered_rules)
+    assert git_cfg.blocked_staged_globs == ordered_rules
+
+    repo = tmp_path / "repo"
+    write_config(repo, WorkflowConfig(git=git_cfg))
+    loaded = load_config(repo, include_user=False)
+    assert loaded.git.blocked_staged_globs == ordered_rules
+
+    home = tmp_path / "home"
+    uc_file = user_config_path(home=home, env={}, platform="linux")
+    write_user_config(uc_file, blocked_staged_globs=ordered_rules)
+    uc_data = load_user_config_data(home_dir=home, env={}, platform="linux")
+    assert uc_data is not None
+    assert uc_data.git["blocked_staged_globs"] == ordered_rules
+
+    # 3. Bare "!" and whitespace-only negation "!   " raise ConfigError in project and user configs
+    for bad_pattern in ("!", "!   "):
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            GitConfig(blocked_staged_globs=[".env.*", bad_pattern])
+
+        bad_repo = tmp_path / f"bad_repo_{len(bad_pattern)}"
+        bad_repo.mkdir()
+        (bad_repo / CONFIG_FILENAME).write_text(
+            f'[stewardkit]\n[stewardkit.git]\nblocked_staged_globs = [".env.*", "{bad_pattern}"]\n',
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            load_config(bad_repo, include_user=False)
+
+        bad_home = tmp_path / f"bad_home_{len(bad_pattern)}"
+        bad_uc = user_config_path(home=bad_home, env={}, platform="linux")
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            write_user_config(bad_uc, blocked_staged_globs=[".env.*", bad_pattern])
+        bad_uc.parent.mkdir(parents=True, exist_ok=True)
+        bad_uc.write_text(
+            f'[stewardkit]\n[stewardkit.git]\nblocked_staged_globs = [".env.*", "{bad_pattern}"]\n',
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            load_user_config_data(home_dir=bad_home, env={}, platform="linux")
+
+
+
 
 
 
