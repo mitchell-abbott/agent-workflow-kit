@@ -33,13 +33,13 @@ Pre-flight:
 
 1. **Freeze working tree:** zero edits (including `docs.findings`/`docs.nits_dir`) and zero commits until review finishes.
 2. **Scope & inline diff handoff:** scope to `<default_branch>..HEAD` plus affected callers, schema/key readers, UI, stored data, config/deploy files, and user-facing docs (`README.md`, `docs.how_it_works`, `docs.tests`) — never whole-repo re-reads or `bar.exempt_review_files`. **Pass `git diff <default_branch>..HEAD` directly in the reviewer brief or a scratchpad file** so read-only reviewers without shell tools never read `.git/` metadata.
-3. **Read-only specialist reviewers:** bind each reviewer to a matching user-installed review `SKILL.md` loaded on entry and cited (`steward-orchestrate`; mandatory when `require_specialist_skills = true`); forbid edits in briefs (cite files/lines in reply/scratchpad). In single-agent mode, run an explicit read-only **Reviewer** pass over the committed diff (prefer a fresh session for high-stakes reviews; never fabricate delegation).
+3. **Read-only specialist reviewers:** bind each to a matching user-installed specialist `SKILL.md` loaded on entry and cited (`steward-orchestrate`; warn if unmatched; pause if `require_specialist_skills = true`); forbid edits in briefs (cite files/lines in reply). In single-agent mode, run a read-only **Reviewer** pass on the committed diff (prefer a fresh session for high-stakes reviews; never fabricate delegation).
 4. **Apply The Bar:** report only findings clearing the 7 Bar items (plus real-instance proof when `bar.real_cases_only = true`); optional out-of-bar notes go under **`Nits (non-blocking)`**.
 
 ### 3. Independent Triage
 
 After reviewers finish:
-1. Bind a domain specialist **distinct from the reviewer** to a matching user-installed specialist `SKILL.md` loaded on entry and cited (mandatory when `require_specialist_skills = true`), or run a separate **Triage** pass in single-agent mode re-verifying every claim against code, tests, and `docs.intent`.
+1. Bind a triager **distinct from the reviewer** to a matching user-installed specialist `SKILL.md` loaded on entry and cited (warn if unmatched; pause if `require_specialist_skills = true`), or run a separate **Triage** pass in single-agent mode verifying every claim against code, tests, and `docs.intent`.
 2. Classify: **Keep** (valid in-scope); **Open Follow-Up** (valid out-of-scope — log in `docs.findings` unless `light`; check in above `hygiene.max_followups_before_checkin > 0`); **Drop** (fails The Bar/false positive — keep marked **`Dropped`** with reason in `docs.findings`, never delete).
 3. Update `docs.findings` (Technical Writer; skipped under `light`) once unfrozen.
 

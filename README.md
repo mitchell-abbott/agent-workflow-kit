@@ -95,7 +95,7 @@ Install directly inside Claude Code as a user-scoped plugin (skills/plugin only 
 /plugin install stewardkit@stewardkit --scope user
 ```
 
-> **Specialist skills (`require_specialist_skills`):** `stewardkit` delegates coding, testing, docs, and git work to **user-level** specialist skills (enforced by default in `strict` via `require_specialist_skills = true`, optional in `light`/`standard`). If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence advisory warnings).
+> **Specialist skills (`require_specialist_skills`):** `stewardkit` binds every delegated task (any domain) to a matching **user-level** specialist `SKILL.md` loaded on entry and cited (no unrelated-skill stretching or silent fallback; unmatched domains always warn the owner, pausing for approval when `require_specialist_skills = true`—default in `strict`—where `doctor` also fails if zero user specialists exist unless `--allow-missing-specialists` is passed). If you do not have any installed yet, [`agency-agents`](https://github.com/msitarzewski/agency-agents) is suggested as an optional default (`recommended_specialist_catalog`; set `""` to silence advisory warnings when `require_specialist_skills = false`).
 
 ## How Day-to-Day Work Feels
 

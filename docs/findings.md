@@ -6,7 +6,7 @@ Tracks active branch progress, review rounds, kept findings, and follow-ups for 
 
 | Branch | Started (CT) | Status | Next Gate |
 | --- | --- | --- | --- |
-| `feat/enforce-specialist-skill-loading` | Dec 5, 2026, 1:45 AM CT | Sweep Clean | Push & PR #8 CI (squash merge to main) |
+| `feat/enforce-specialist-skill-loading` | Dec 5, 2026, 1:45 AM CT | Round 5 Fixes | Round 6 fresh re-review |
 
 ## Active Branch Steps & Kept Findings
 
@@ -15,12 +15,16 @@ Tracks active branch progress, review rounds, kept findings, and follow-ups for 
 - **Round 2 Fresh Re-Review (`d94104a`, Dec 5, 2026, 2:05 AM CT):** Fresh read-only re-review (`agency-code-reviewer`) verified `F1` and `F2` resolved and cleared with **0 new findings**.
 - **Round 3 Drift-Warning Review (`0ce95a1`, Dec 5, 2026, 2:19 AM CT):** Frozen review and independent triage (`agency-reality-checker`) on non-blocking `stewardkit config` drift-warning additions confirmed 1 Kept Bar #4 doc class (`F3`: `sync_drift` documented as printed in table output when it is `--json`-only); fixed across all 6 doc/skill files and out-of-bar notes logged to `docs/nits/{style,wording,coverage}.md`.
 - **Round 4 Fresh Re-Review (`a73da46`, Dec 5, 2026, 2:23 AM CT):** Fresh read-only re-review (`agency-code-reviewer`) verified `F3` resolved and cleared with **0 new findings** and **0 nits**.
+- **Round 5 Domain-Agnostic Policy Review (`fa3851b`, Dec 5, 2026, 2:45 AM CT):** Frozen diff-scoped review (`agency-code-reviewer`) and independent triage (`agency-reality-checker`) confirmed 3 Kept Bar #4 sibling-doc findings (`F4`, `F5`, `F6`) contradicting refined `docs/intent.md` `1.14`; all 3 fixed in Round 5.
 
 | ID | Triage | Bar | Status | Summary |
 | --- | --- | --- | --- | --- |
 | `F1` | `Keep` | #4 | `Verified (Round 2)` | `docs/configuration.md:335` Excluded Mode walkthrough omitted `specialists` from the list of checks skipped cleanly by `stewardkit doctor`. |
 | `F2` | `Keep` | #4 | `Verified (Round 2)` | `docs/tests.md:159` description of `test_doctor_specialists_check_warns_with_catalog_or_passes_when_disabled_or_installed` stated "never failing" without qualifying that it applies when `require_specialist_skills = false` (default `standard` profile). |
 | `F3` | `Keep` | #4 | `Verified (Round 4)` | `sync_drift` documented as printed in `stewardkit config` table output across 6 docs/skill (`docs/how-it-works.md`, `docs/configuration.md`, `skills/steward-orchestrate/SKILL.md`, `README.md`, `docs/tests.md`, `CHANGELOG.md`) when it is `--json`-only (table output prints drift under `warnings`). |
+| `F4` | `Keep` | #4 | `Fixed (Round 5)` | `docs/configuration.md:147` `require_specialist_skills` row still stated the narrower pre-refinement rule instead of domain-agnostic binding, no unrelated-skill stretching or silent fallback, and unmatched-domain pause (`true`) vs. explicit warning (`false`). |
+| `F5` | `Keep` | #4 | `Fixed (Round 5)` | `README.md:98` specialist-skills callout still listed a narrowing role subset ("coding, testing, docs, and git") and omitted the `require_specialist_skills = false` qualifier on `recommended_specialist_catalog = ""` and unmatched-domain warning/pause behavior. |
+| `F6` | `Keep` | #4 | `Fixed (Round 5)` | `skills/steward-sweep/SKILL.md:36,42` and `docs/how-it-works.md:42` still described reviewer/triager specialist binding as `(mandatory when require_specialist_skills = true)` instead of always binding a matching user-installed specialist `SKILL.md` loaded on entry and cited (warning the owner if unmatched and pausing for approval when `require_specialist_skills = true`). |
 
 ## Completed Branches
 
