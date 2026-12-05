@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Added profile-governed `[stewardkit].require_specialist_skills` (`false` in `light`/`standard`, `true` in `strict`; locked to shared `.stewardkit.toml` in Project Mode, configurable in user `config.toml` for Global Mode) with `--require-specialist-skills` / `--no-require-specialist-skills` CLI flags on `stewardkit init` and `stewardkit user-config init`.
 - Added `--allow-missing-specialists` to `stewardkit doctor` to downgrade the `specialists` `FAIL` check to an advisory `WARN` on headless CI runners.
-- Added non-blocking Project Mode managed-instruction drift warnings (`sync_drift` + actionable `stewardkit sync` `warnings`, always exiting `0`, skipped in Global/Excluded modes) to `stewardkit config`, along with automatic Project Mode `stewardkit sync --check` pre-flight checks in `steward-orchestrate` and `steward-sweep`.
+- Added non-blocking Project Mode managed-instruction drift warnings (`sync_drift` in `--json` + actionable `stewardkit sync` `warnings`, always exiting `0`, skipped in Global/Excluded modes) to `stewardkit config`, along with automatic Project Mode `stewardkit sync --check` pre-flight checks in `steward-orchestrate` and `steward-sweep`.
 
 ### Changed
 

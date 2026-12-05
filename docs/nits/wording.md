@@ -9,3 +9,4 @@ Optional prose, comments, and phrasing polish outside **The Bar** (sweep-exempt;
 | `Open` | `SECURITY.md:22`, `docs/how-it-works.md:127` | Optionally list `require_specialist_skills` in parenthetical locked-team-policy lists (logged Dec 5, 2026, 2:02 AM CT). |
 | `Open` | `docs/how-it-works.md:129` | Optionally mention `specialists` alongside repo-scoped checks in the Excluded mode summary (logged Dec 5, 2026, 2:02 AM CT). |
 | `Open` | `src/stewardkit/cli.py:821,962` | Optionally mention subagent delegation alongside `doctor` in `--require-specialist-skills` CLI help text (logged Dec 5, 2026, 2:02 AM CT). |
+| `Open` | `docs/how-it-works.md:131` | Optionally clarify that `_cmd_config` passes resolved `cfg` whose sync fields are locked to shared `.stewardkit.toml`, whereas broken user/local configs fail earlier in `resolve_config_with_sources` (logged Dec 5, 2026, 2:19 AM CT). |

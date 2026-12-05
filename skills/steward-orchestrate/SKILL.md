@@ -42,9 +42,9 @@ Prevent drift by keeping project-specific rules (outside `<!-- stewardkit:start/
 
 ### 3. Branch-First & Coherence
 
-1. **Drift check (Project Mode):** check `stewardkit config` (`sync_drift`) or `stewardkit sync --check` at start of work; warn owner to run `stewardkit sync` if shims drifted.
+1. **Drift check (Project Mode):** check `stewardkit config` (`warnings` / `--json` `sync_drift`) or `stewardkit sync --check` at start; warn owner to run `stewardkit sync` if shims drifted.
 2. **Branch first:** verify `git.default_branch` is clean, then branch via git specialist: `git switch --no-track -c <branch-name> <default_branch>`. Never commit new work on `git.default_branch`.
-3. **Disjoint parallel ownership:** assign non-overlapping files to concurrent writers so two subagents never edit the same file.
+3. **Disjoint parallel ownership:** assign non-overlapping files to concurrent writers so writers never edit the same file.
 4. **Whole-round coherence check (before editing):** map planned changes across files/interfaces so fixes cannot undo each other. Settle same-spot conflicts via an architecture specialist (or Architect phase) so the result satisfies every finding, passes both test sets, and is logged under **"Same-spot choices"** in `docs.how_it_works`.
 
 ### 4. Monitoring, Guardrails, & Hygiene
