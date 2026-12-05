@@ -42,7 +42,7 @@ Layer 4: Local Repo Override              (.stewardkit.local.toml — gitignored
 | **`global`** | Existing directory with no `.stewardkit.toml` and not matched by `projectless.exclude_paths` | Layer 1 -> Layer 2 (full 15 keys + inferred git default branch) -> Layer 4 (7 keys, if present) | **Zero** — never creates kit files in the repo | Computed when `state_mode = "external"`, else `null` | Skips `repo_sync` & `tests_parity` (`PASS`); passes `git_hygiene` on non-git scratch folders |
 | **`excluded`** | No `.stewardkit.toml` and resolved path matches `projectless.exclude_paths` | Layer 1 -> Layer 2 -> Layer 4 (workflow automation silenced) | **Zero** | `null` | Skips `specialists`, `repo_sync`, `git_hygiene`, and `tests_parity` (`PASS`) |
 
-> **Inspect effective values anytime:** Run `stewardkit config` (or `stewardkit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `warnings`, effective values, and per-key provenance.
+> **Inspect effective values anytime:** Run `stewardkit config` (or `stewardkit config --json`) from anywhere inside a repo to see the active `mode`, `git_repo`, `inferred_default_branch`, `resolved_timezone`, `user_overrides`, `local_overrides`, `sync_drift`, `warnings`, effective values, and per-key provenance.
 
 ---
 
@@ -75,6 +75,8 @@ Synced managed blocks (`<!-- stewardkit:start --> ... <!-- stewardkit:end -->`) 
 | Upgraded `stewardkit` to a newer version | **Yes** | Refreshes managed block wording if the template changed. |
 | Changed `profile`, `orchestration_mode`, `require_specialist_skills`, `recommended_specialist_catalog`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` | **No** | Managed blocks reference these keys generically; changes take effect immediately. |
 | Edited `.stewardkit.local.toml` or `~/.config/stewardkit/config.toml` | **No** | `sync` reads shared `.stewardkit.toml` only (`include_local=False`, `include_user=False`). |
+
+In Project Mode, `stewardkit config` also runs a read-only, non-blocking drift check—reporting any drifted or missing managed instruction files in `sync_drift` (`--json`) and emitting an actionable `stewardkit sync` warning in `warnings` (always exiting `0`, skipped in Global/Excluded modes). `steward-orchestrate` and `steward-sweep` likewise check `stewardkit sync --check` during Project Mode pre-flight so stale shims are caught before delivery.
 
 ### Complete Annotated `.stewardkit.toml` Example
 
@@ -425,7 +427,7 @@ Initialize `.stewardkit.toml`, managed harness shims, optional `.gitignore` entr
 
 ### 3. `stewardkit config [repo]`
 
-Inspect effective operating mode (`project` / `global` / `excluded`), git context, projectless state (including `external_state_dir`), resolved timezone, active user/local overrides, schema warnings, and per-key provenance.
+Inspect effective operating mode (`project` / `global` / `excluded`), git context, projectless state (including `external_state_dir`), resolved timezone, active user/local overrides, schema and managed-instruction drift warnings, `sync_drift`, and per-key provenance. In Project Mode, `config` runs a read-only non-blocking drift check—listing drifted or missing managed instruction files in `sync_drift` (`--json`) and adding an actionable `stewardkit sync` warning (or sync-check error detail) to `warnings` while always exiting `0` (skipped with empty `sync_drift` in Global and Excluded modes).
 
 | Flag | Default | Description |
 | --- | --- | --- |

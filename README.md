@@ -147,7 +147,7 @@ Choose a preset with `stewardkit init --profile <light|standard|strict>` (defaul
 | `hygiene.allow_overnight_loops` | `false` | `false` | `false` |
 
 - **Effortless profile switching:** By default, `stewardkit init` omits any of the 8 keys above that match the chosen profile (`--full` writes them all). Editing `profile = "strict"` later switches every omitted key automatically; explicitly written keys stay pinned.
-- **When to run `stewardkit sync`:** Only when changing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, or after upgrading `stewardkit`. Changing `profile`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` requires **no** `sync` because managed blocks reference `.stewardkit.toml` keys generically.
+- **When to run `stewardkit sync`:** Only when changing `harnesses`, `antigravity_file`, `junie_legacy_guidelines`, `copilot_apply_to`, or after upgrading `stewardkit`. Changing `profile`, `git.*`, `hygiene.*`, `bar.*`, `docs.*`, or `tests.*` requires **no** `sync` because managed blocks reference `.stewardkit.toml` keys generically. In Project Mode, `stewardkit config` runs a non-blocking read-only drift check (reporting `sync_drift` and a `stewardkit sync` reminder in `warnings`, always exiting `0`, skipped in Global/Excluded modes), and `steward-orchestrate` / `steward-sweep` verify `stewardkit sync --check` during pre-flight.
 
 ## Configuration Overview (3 Files, 4 Layers)
 

@@ -26,7 +26,7 @@ Scale ceremony to `[stewardkit].profile`:
 
 Pre-flight:
 1. Check free disk at `hygiene.disk_check_path` vs. `hygiene.min_free_disk_gb` (`> 0`).
-2. Run tests under `tests.roots` (`tests.ignore_globs`), plus `stewardkit check-tests` when `bar.require_tests_doc_parity = true`.
+2. Run `stewardkit sync --check` (Project Mode), tests under `tests.roots` (`tests.ignore_globs`), and `stewardkit check-tests` when `bar.require_tests_doc_parity = true`.
 3. **Checkpoint commit & push** (git specialist when delegating): commit with zero `git.blocked_staged_globs` files staged (ordered `!` negations, last match wins; `"!.env.example"` default); push to `origin` only if `git remote` lists it (never force-push).
 
 ### 2. Frozen Diff-Scoped Read-Only Review
@@ -81,7 +81,7 @@ Once clean with 0 open owner calls:
 ## Verification
 
 1. Final frozen review (matched installed `SKILL.md` loaded on entry + inline/scratchpad diff handoff) reports **0 new kept findings** and 0 open owner calls.
-2. Tests pass under `tests.roots` (and `stewardkit check-tests` passes if parity is enabled).
+2. `stewardkit sync --check` (Project Mode), tests under `tests.roots`, and `stewardkit check-tests` (if parity enabled) pass.
 3. `docs.findings` is updated/committed (unless `light`), with nits only in `<nits_dir>/<category>.md`.
 4. Delivery matches `git.delivery_mode`/`git.merge_strategy` with `git remote` guards, zero force-pushes, and all required CI/status checks passing before any PR merge.
 5. Temps (`--basetemp`, `pytest-of-*`, scratchpad copies) are deleted and free disk meets `hygiene.min_free_disk_gb` (`> 0`).

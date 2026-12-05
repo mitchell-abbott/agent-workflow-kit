@@ -1508,6 +1508,87 @@ def test_cli_init_and_user_config_require_specialist_skills_flags(
     assert cfg_payload["sources"]["require_specialist_skills"] == "user"
 
 
+def test_cli_config_warns_non_blocking_on_managed_instruction_drift(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+
+    # 1. Synced Project Mode repo emits zero drift and omits warnings row in table output
+    repo = tmp_path / "synced_repo"
+    init_repo(repo)
+    assert main(["config", str(repo), "--home", str(home), "--json"]) == 0
+    clean_payload = json.loads(capsys.readouterr().out)
+    assert clean_payload["mode"] == "project"
+    assert clean_payload["sync_drift"] == []
+    assert clean_payload["warnings"] == []
+
+    assert main(["config", str(repo), "--home", str(home)]) == 0
+    clean_table = capsys.readouterr().out
+    assert "warnings" not in clean_table
+
+    # 2. Drifted AGENTS.md and deleted CLAUDE.md warn non-blocking (exit 0) in JSON and table
+    (repo / "AGENTS.md").write_text("# stale\n", encoding="utf-8")
+    (repo / "CLAUDE.md").unlink()
+
+    assert main(["config", str(repo), "--home", str(home), "--json"]) == 0
+    drift_payload = json.loads(capsys.readouterr().out)
+    assert "AGENTS.md" in drift_payload["sync_drift"]
+    assert "CLAUDE.md" in drift_payload["sync_drift"]
+    assert any("stewardkit sync" in w for w in drift_payload["warnings"])
+    assert any("AGENTS.md" in w and "CLAUDE.md" in w for w in drift_payload["warnings"])
+
+    assert main(["config", str(repo), "--home", str(home)]) == 0
+    drift_table = capsys.readouterr().out
+    assert "warnings" in drift_table
+    assert "stewardkit sync" in drift_table
+
+    # 3. Malformed markers report sync error in warnings non-blocking (exit 0)
+    sync_repo(repo)
+    (repo / "AGENTS.md").write_text(f"{START_MARKER}\nmissing end marker\n", encoding="utf-8")
+    assert main(["config", str(repo), "--home", str(home), "--json"]) == 0
+    marker_payload = json.loads(capsys.readouterr().out)
+    assert any("managed instruction sync error:" in w for w in marker_payload["warnings"])
+
+    # 4. Symlinked managed target reports non-blocking sync warning (exit 0) without crashing
+    outside = tmp_path / "outside.md"
+    outside.write_text("# outside\n", encoding="utf-8")
+    (repo / "AGENTS.md").unlink()
+    (repo / "AGENTS.md").symlink_to(outside)
+    assert main(["config", str(repo), "--home", str(home), "--json"]) == 0
+    symlink_payload = json.loads(capsys.readouterr().out)
+    assert symlink_payload["sync_drift"] == []
+    assert any(
+        "unable to check managed instruction sync" in w and "stewardkit sync --check" in w
+        for w in symlink_payload["warnings"]
+    )
+
+    # 5. Global Mode and Excluded Mode never inspect or warn on repo shims
+    excluded_dir = tmp_path / "excluded_dir"
+    excluded_dir.mkdir()
+    global_dir = tmp_path / "global_dir"
+    global_dir.mkdir()
+    (global_dir / "AGENTS.md").write_text("# unmanaged\n", encoding="utf-8")
+    (excluded_dir / "AGENTS.md").write_text("# unmanaged\n", encoding="utf-8")
+
+    uc_file = user_config_path(home=home)
+    write_user_config(uc_file, exclude_paths=[str(excluded_dir)])
+
+    assert main(["config", str(global_dir), "--home", str(home), "--json"]) == 0
+    global_payload = json.loads(capsys.readouterr().out)
+    assert global_payload["mode"] == "global"
+    assert global_payload["sync_drift"] == []
+    assert global_payload["warnings"] == []
+
+    assert main(["config", str(excluded_dir), "--home", str(home), "--json"]) == 0
+    excl_payload = json.loads(capsys.readouterr().out)
+    assert excl_payload["mode"] == "excluded"
+    assert excl_payload["sync_drift"] == []
+    assert excl_payload["warnings"] == []
+
+
+
 
 
 
