@@ -6,15 +6,17 @@ Tracks active branch progress, review rounds, kept findings, and follow-ups for 
 
 | Branch | Started (CT) | Status | Next Gate |
 | --- | --- | --- | --- |
-| `feat/enforce-specialist-skill-loading` | Dec 5, 2026, 1:45 AM CT | In Progress | Frozen sweep & PR |
+| `feat/enforce-specialist-skill-loading` | Dec 5, 2026, 1:45 AM CT | Round 1 Fixes | Round 2 fresh re-review |
 
 ## Active Branch Steps & Kept Findings
 
-- **Implementation (`Dec 5, 2026, 1:45 AM CT`):** Tightening global rules, repo shims, bundled skills, docs, and tests to enforce user-installed specialist `SKILL.md` load-on-entry/citation, inline diff handoff for read-only reviewers, and the PR CI/status-checks merge guard.
+- **Implementation (`Dec 5, 2026, 1:45 AM CT`):** Added profile-governed `[stewardkit].require_specialist_skills` (`strict` default `true`), `stewardkit doctor --allow-missing-specialists`, mandatory specialist `SKILL.md` load-on-entry/citation, inline diff handoff for read-only reviewers, and the PR CI/status-checks merge guard.
+- **Round 1 Checkpoint (`41a28d2`, Dec 5, 2026, 2:02 AM CT):** Frozen diff-scoped review (`agency-code-reviewer`) and independent triage (`agency-reality-checker`) confirmed 2 Kept Bar #4 doc findings (`F1`, `F2`, 0 code bugs); both fixed in Round 1 and out-of-bar notes logged to `docs/nits/{wording,ergonomics,style}.md`.
 
 | ID | Triage | Bar | Status | Summary |
 | --- | --- | --- | --- | --- |
-| — | — | — | — | None |
+| `F1` | `Keep` | #4 | `Fixed (Round 1)` | `docs/configuration.md:335` Excluded Mode walkthrough omitted `specialists` from the list of checks skipped cleanly by `stewardkit doctor`. |
+| `F2` | `Keep` | #4 | `Fixed (Round 1)` | `docs/tests.md:159` description of `test_doctor_specialists_check_warns_with_catalog_or_passes_when_disabled_or_installed` stated "never failing" without qualifying that it applies when `require_specialist_skills = false` (default `standard` profile). |
 
 ## Completed Branches
 

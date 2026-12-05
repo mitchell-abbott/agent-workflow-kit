@@ -332,7 +332,7 @@ exclude_paths = ["~/scratch", "~/tmp"] # Silence Global Mode in throwaway direct
    - Agents follow branch-first sweeps, respect existing repo rules, run `stewardkit check-tests --doc-readers-only` on Python suites, and never create kit files inside `~/oss/upstream-lib`.
 3. **Excluded Mode (`~/scratch/quick-script` is under `exclude_paths = ["~/scratch"]` and has no `.stewardkit.toml`):**
    - `stewardkit config` reports `mode = "excluded"`.
-   - Global workflow automation stays silent, and `stewardkit doctor` skips `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
+   - Global workflow automation stays silent, and `stewardkit doctor` skips `specialists`, `repo_sync`, `git_hygiene`, and `tests_parity` cleanly (`PASS`).
 
 ---
 
