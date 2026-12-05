@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 
 - Added profile-governed `[stewardkit].require_specialist_skills` (`false` in `light`/`standard`, `true` in `strict`; locked to shared `.stewardkit.toml` in Project Mode, configurable in user `config.toml` for Global Mode) with `--require-specialist-skills` / `--no-require-specialist-skills` CLI flags on `stewardkit init` and `stewardkit user-config init`.

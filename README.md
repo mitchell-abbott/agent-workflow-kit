@@ -249,7 +249,7 @@ In Global Mode, agents respect the repository's existing rules first, infer the 
 # .pre-commit-config.yaml
 repos:
   - repo: https://github.com/mitchell-abbott/stewardkit
-    rev: v0.2.0
+    rev: v0.3.0
     hooks:
       - id: stewardkit-sync-check
       - id: stewardkit-check-tests
