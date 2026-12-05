@@ -48,7 +48,7 @@ jobs:
         run: uv run stewardkit sync --check --json
 
       - name: Run doctor diagnostics
-        run: uv run stewardkit doctor --json
+        run: uv run stewardkit doctor --allow-missing-specialists --json
 
       - name: Build sdist and wheel
         run: uv build

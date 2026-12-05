@@ -1451,5 +1451,63 @@ def test_sync_copilot_frontmatter_handles_trailing_horizontal_whitespace_on_clos
     assert main(["sync", str(repo_empty), "--check"]) == 0
 
 
+def test_cli_init_and_user_config_require_specialist_skills_flags(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # 1. `stewardkit init --require-specialist-skills` overrides standard profile default (false -> true)
+    repo_req = tmp_path / "repo_req"
+    assert main(["init", str(repo_req), "--require-specialist-skills"]) == 0
+    cfg_req = load_config(repo_req, include_user=False)
+    assert cfg_req.profile == "standard"
+    assert cfg_req.require_specialist_skills is True
+    assert "require_specialist_skills = true" in (repo_req / CONFIG_FILENAME).read_text(
+        encoding="utf-8"
+    )
+
+    # 2. `stewardkit init --profile strict --no-require-specialist-skills` overrides strict default (true -> false)
+    repo_noreq = tmp_path / "repo_noreq"
+    assert (
+        main(["init", str(repo_noreq), "--profile", "strict", "--no-require-specialist-skills"])
+        == 0
+    )
+    cfg_noreq = load_config(repo_noreq, include_user=False)
+    assert cfg_noreq.profile == "strict"
+    assert cfg_noreq.require_specialist_skills is False
+    assert "require_specialist_skills = false" in (repo_noreq / CONFIG_FILENAME).read_text(
+        encoding="utf-8"
+    )
+
+    # 3. `stewardkit user-config init --require-specialist-skills` persists setting and exposes it via show/config
+    home = tmp_path / "home"
+    assert (
+        main(
+            [
+                "user-config",
+                "init",
+                "--home",
+                str(home),
+                "--profile",
+                "standard",
+                "--require-specialist-skills",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    capsys.readouterr()
+    assert main(["user-config", "show", "--home", str(home), "--json"]) == 0
+    show_payload = json.loads(capsys.readouterr().out)
+    assert show_payload["config"]["require_specialist_skills"] is True
+
+    global_dir = tmp_path / "global_dir"
+    global_dir.mkdir()
+    assert main(["config", str(global_dir), "--home", str(home), "--json"]) == 0
+    cfg_payload = json.loads(capsys.readouterr().out)
+    assert cfg_payload["config"]["require_specialist_skills"] is True
+    assert cfg_payload["sources"]["require_specialist_skills"] == "user"
+
+
+
 
 

@@ -251,11 +251,15 @@ def test_rendered_rules_block_stays_compact_and_points_generically_to_config() -
     assert "steward-init" in base_block
     assert "stewardkit check-tests" in base_block
     assert ".stewardkit.toml" in base_block
+    assert "read that `SKILL.md` first and cite the loaded skill" in base_block
+    assert "never invent generic skill-less subagents" in base_block
+    assert "Never merge a PR before all required CI/status checks pass." in base_block
 
     # Every configurable setting across all sections is referenced generically by key
     for key_ref in (
         "profile",
         "orchestration_mode",
+        "require_specialist_skills",
         LOCAL_CONFIG_FILENAME,
         "skills_mode",
         "recommended_specialist_catalog",
@@ -2253,6 +2257,125 @@ def test_blocked_staged_globs_default_order_preservation_and_empty_negation_reje
         )
         with pytest.raises(ConfigError, match=expected_msg):
             load_user_config_data(home_dir=bad_home, env={}, platform="linux")
+
+
+def test_require_specialist_skills_profile_defaults_validation_local_lock_and_user_config(
+    tmp_path: Path,
+) -> None:
+    # 1. Profile defaults: light=False, standard=False, strict=True
+    assert PROFILE_DEFAULTS["light"]["require_specialist_skills"] is False
+    assert PROFILE_DEFAULTS["standard"]["require_specialist_skills"] is False
+    assert PROFILE_DEFAULTS["strict"]["require_specialist_skills"] is True
+    assert WorkflowConfig.for_profile("light").require_specialist_skills is False
+    assert WorkflowConfig.for_profile("standard").require_specialist_skills is False
+    assert WorkflowConfig.for_profile("strict").require_specialist_skills is True
+
+    # 2. Minimal dump_config omits profile-matching values, emits overrides & full=True, and switches with profile
+    std_toml = dump_config(WorkflowConfig.for_profile("standard"))
+    assert "require_specialist_skills" not in std_toml
+    strict_toml = dump_config(WorkflowConfig.for_profile("strict"))
+    assert "require_specialist_skills" not in strict_toml
+    assert "require_specialist_skills = true" in dump_config(
+        WorkflowConfig.for_profile("strict"), full=True
+    )
+
+    override_cfg = WorkflowConfig.for_profile("standard")
+    override_cfg.require_specialist_skills = True
+    assert "require_specialist_skills = true" in dump_config(override_cfg)
+
+    repo = tmp_path / "repo"
+    write_config(repo, WorkflowConfig.for_profile("standard"))
+    cfg_std, src_std = resolve_config_with_sources(repo, include_user=False)
+    assert cfg_std.require_specialist_skills is False
+    assert src_std["require_specialist_skills"] == "profile"
+
+    # Switching profile line to strict automatically flips require_specialist_skills to True
+    cfg_path = repo / CONFIG_FILENAME
+    cfg_path.write_text(
+        cfg_path.read_text(encoding="utf-8").replace('profile = "standard"', 'profile = "strict"'),
+        encoding="utf-8",
+    )
+    cfg_strict, src_strict = resolve_config_with_sources(repo, include_user=False)
+    assert cfg_strict.require_specialist_skills is True
+    assert src_strict["require_specialist_skills"] == "profile"
+
+    # Explicit shared override reports "shared" source
+    override_repo = tmp_path / "override_repo"
+    write_config(override_repo, override_cfg)
+    cfg_shared, src_shared = resolve_config_with_sources(override_repo, include_user=False)
+    assert cfg_shared.require_specialist_skills is True
+    assert src_shared["require_specialist_skills"] == "shared"
+
+    # 3. Non-boolean values fail closed across WorkflowConfig, shared TOML, and user config
+    for bad in ("true", 1, 0, None):
+        with pytest.raises(ConfigError, match="require_specialist_skills must be a boolean"):
+            WorkflowConfig(require_specialist_skills=bad)  # type: ignore[arg-type]
+
+    bad_repo = tmp_path / "bad_repo"
+    bad_repo.mkdir()
+    (bad_repo / CONFIG_FILENAME).write_text(
+        '[stewardkit]\nrequire_specialist_skills = "yes"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="require_specialist_skills must be a boolean"):
+        load_config(bad_repo, include_user=False)
+
+    with pytest.raises(ConfigError, match="require_specialist_skills must be a boolean"):
+        dump_user_config(require_specialist_skills="yes")  # type: ignore[arg-type]
+
+    # 4. Locked out of .stewardkit.local.toml (shared policy cannot be weakened locally)
+    (repo / LOCAL_CONFIG_FILENAME).write_text(
+        "[stewardkit]\nrequire_specialist_skills = false\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="locked"):
+        load_config(repo, include_user=False)
+    (repo / LOCAL_CONFIG_FILENAME).unlink()
+
+    # Valid local overrides preserve base require_specialist_skills
+    (repo / LOCAL_CONFIG_FILENAME).write_text(
+        '[stewardkit]\norchestration_mode = "single-agent"\n',
+        encoding="utf-8",
+    )
+    preserved = load_config(repo, include_user=False)
+    assert preserved.require_specialist_skills is True
+    assert preserved.orchestration_mode == "single-agent"
+    (repo / LOCAL_CONFIG_FILENAME).unlink()
+
+    # 5. User config applies in Global Mode ("user" source), but is ignored in Project Mode
+    home = tmp_path / "home"
+    uc_file = user_config_path(home=home, env={}, platform="linux")
+    write_user_config(uc_file, profile="standard", require_specialist_skills=True)
+    uc_data = load_user_config_data(home_dir=home, env={}, platform="linux")
+    assert uc_data is not None
+    assert uc_data.wk["require_specialist_skills"] is True
+    assert uc_data.to_dict()["require_specialist_skills"] is True
+
+    global_dir = tmp_path / "global_dir"
+    global_dir.mkdir()
+    g_cfg, g_src = resolve_config_with_sources(
+        global_dir, home_dir=home, env={}, platform="linux"
+    )
+    assert g_cfg.mode == "global"
+    assert g_cfg.require_specialist_skills is True
+    assert g_src["require_specialist_skills"] == "user"
+    assert "require_specialist_skills" in g_cfg.user_overrides
+
+    proj_std = tmp_path / "proj_std"
+    write_config(proj_std, WorkflowConfig.for_profile("standard"))
+    p_cfg, p_src = resolve_config_with_sources(
+        proj_std, home_dir=home, env={}, platform="linux"
+    )
+    assert p_cfg.mode == "project"
+    assert p_cfg.require_specialist_skills is False
+    assert p_src["require_specialist_skills"] == "profile"
+    assert "require_specialist_skills" not in p_cfg.user_overrides
+
+    # Invalid type in user config TOML raises ConfigError
+    uc_file.write_text('[stewardkit]\nrequire_specialist_skills = "true"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="require_specialist_skills must be a boolean"):
+        load_user_config_data(home_dir=home, env={}, platform="linux")
+
 
 
 

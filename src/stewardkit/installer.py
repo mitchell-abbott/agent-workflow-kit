@@ -1056,6 +1056,7 @@ def init_repo(
     recommended_specialist_catalog: str = DEFAULT_SPECIALIST_CATALOG,
     profile: str = "standard",
     orchestration_mode: str | None = None,
+    require_specialist_skills: bool | None = None,
     delivery_mode: str | None = None,
     require_tests_doc_parity: bool | None = None,
     real_cases_only: bool | None = None,
@@ -1100,6 +1101,11 @@ def init_repo(
         profile=base.profile,
         orchestration_mode=(
             base.orchestration_mode if orchestration_mode is None else orchestration_mode
+        ),
+        require_specialist_skills=(
+            base.require_specialist_skills
+            if require_specialist_skills is None
+            else require_specialist_skills
         ),
         harnesses=_normalize_harnesses(harnesses),
         antigravity_file=antigravity_file,

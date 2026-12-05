@@ -158,6 +158,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
             recommended_specialist_catalog=args.recommended_specialist_catalog,
             profile=args.profile,
             orchestration_mode=args.orchestration_mode,
+            require_specialist_skills=args.require_specialist_skills,
             delivery_mode=args.delivery_mode,
             require_tests_doc_parity=args.require_tests_doc_parity,
             real_cases_only=args.real_cases_only,
@@ -584,6 +585,7 @@ def _cmd_user_config_init(args: argparse.Namespace) -> int:
             target,
             profile=args.profile,
             orchestration_mode=args.orchestration_mode,
+            require_specialist_skills=args.require_specialist_skills,
             delivery_mode=args.delivery_mode,
             timezone=args.timezone,
             clock_format=args.clock_format,
@@ -694,6 +696,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
             home_dir=home_dir,
             kit_root=kit_root,
             min_free_gb=args.min_free_disk_gb,
+            allow_missing_specialists=args.allow_missing_specialists,
         )
     except (ConfigError, MarkerError, ValueError, OSError, RuntimeError) as exc:
         return _emit_error("doctor", exc, as_json=args.json)
@@ -810,6 +813,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_ORCHESTRATION_MODES,
         default=None,
         help="Orchestration mode override (auto, subagents, single-agent; default: from profile).",
+    )
+    p_init.add_argument(
+        "--require-specialist-skills",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require user-level specialist skills in doctor (default: from profile).",
     )
     p_init.add_argument(
         "--delivery-mode",
@@ -945,6 +954,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=VALID_ORCHESTRATION_MODES,
         default=None,
         help="Preferred orchestration mode (auto, subagents, single-agent).",
+    )
+    p_uc_init.add_argument(
+        "--require-specialist-skills",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Require user-level specialist skills in Global Mode doctor (default: from profile).",
     )
     p_uc_init.add_argument(
         "--delivery-mode",
@@ -1089,6 +1104,15 @@ def build_parser() -> argparse.ArgumentParser:
         type=float,
         default=None,
         help="Override configured hygiene.min_free_disk_gb threshold (0 disables).",
+    )
+    p_doc.add_argument(
+        "--allow-missing-specialists",
+        action="store_true",
+        default=False,
+        help=(
+            "Downgrade missing user-level specialist skills from FAIL to WARN when "
+            "require_specialist_skills = true (useful for headless CI runners)."
+        ),
     )
     p_doc.add_argument(
         "--json",

@@ -4,6 +4,7 @@
 schema_version = 1
 profile = "strict"
 orchestration_mode = "auto"
+require_specialist_skills = true
 harnesses = ["antigravity", "claude", "codex", "copilot", "junie", "opencode", "pi", "qwen", "deepseek", "goose"]
 antigravity_file = "AGENTS.md"
 junie_legacy_guidelines = false

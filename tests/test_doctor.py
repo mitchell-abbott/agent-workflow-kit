@@ -1524,6 +1524,119 @@ def test_doctor_git_hygiene_allows_env_example_and_honors_negation_rules(tmp_pat
     assert "apps/prod/.env.example" in git_custom_fail.detail
 
 
+def test_doctor_specialists_fails_when_required_and_allows_ci_flag(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    kit = _healthy_kit(tmp_path)
+    home = tmp_path / "home"
+    install_global(kit_root=kit, home_dir=home, mode="symlink", install_all=True)
+    disk_ok = lambda _p: _DiskUsage(100 * 1024**3, 50 * 1024**3, 50 * 1024**3)
+
+    repo = tmp_path / "strict_repo"
+    init_repo(repo, profile="strict", require_tests_doc_parity=False)
+    _init_git_repo(repo, branch="feat/strict-spec")
+
+    # 1. Strict profile (require_specialist_skills = true) with 0 specialists -> FAIL + catalog hint
+    res_fail = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    assert has_failures(res_fail)
+    spec_fail = next(r for r in res_fail if r.name == "specialists")
+    assert spec_fail.status == "FAIL"
+    assert "require_specialist_skills = true" in spec_fail.detail
+    assert DEFAULT_SPECIALIST_CATALOG in spec_fail.detail
+
+    # CLI exits 1 without --allow-missing-specialists
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                "doctor",
+                str(repo),
+                "--home",
+                str(home),
+                "--kit-root",
+                str(kit),
+                "--min-free-disk-gb",
+                "0",
+                "--json",
+            ]
+        )
+        == 1
+    )
+    cli_fail = json.loads(capsys.readouterr().out)
+    assert cli_fail["ok"] is False
+    assert next(c for c in cli_fail["checks"] if c["name"] == "specialists")["status"] == "FAIL"
+
+    # 2. Empty recommended_specialist_catalog still FAILs when require_specialist_skills = true
+    cfg = load_config(repo, include_user=False)
+    cfg.recommended_specialist_catalog = ""
+    write_config(repo, cfg)
+    res_fail_nocat = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    spec_nocat = next(r for r in res_fail_nocat if r.name == "specialists")
+    assert spec_nocat.status == "FAIL"
+    assert "require_specialist_skills = true" in spec_nocat.detail
+    assert DEFAULT_SPECIALIST_CATALOG not in spec_nocat.detail
+
+    # Restore default catalog for CI flag test
+    cfg.recommended_specialist_catalog = DEFAULT_SPECIALIST_CATALOG
+    write_config(repo, cfg)
+
+    # 3. allow_missing_specialists=True / --allow-missing-specialists downgrades FAIL -> WARN and exits 0
+    res_ci = run_doctor(
+        repo_root=repo,
+        home_dir=home,
+        kit_root=kit,
+        disk_usage_fn=disk_ok,
+        allow_missing_specialists=True,
+    )
+    assert not has_failures(res_ci)
+    spec_ci = next(r for r in res_ci if r.name == "specialists")
+    assert spec_ci.status == "WARN"
+    assert "--allow-missing-specialists" in spec_ci.detail
+
+    capsys.readouterr()
+    assert (
+        main(
+            [
+                "doctor",
+                str(repo),
+                "--home",
+                str(home),
+                "--kit-root",
+                str(kit),
+                "--min-free-disk-gb",
+                "0",
+                "--allow-missing-specialists",
+                "--json",
+            ]
+        )
+        == 0
+    )
+    cli_ci = json.loads(capsys.readouterr().out)
+    assert cli_ci["ok"] is True
+    assert next(c for c in cli_ci["checks"] if c["name"] == "specialists")["status"] == "WARN"
+
+    # 4. Excluded mode with strict user config and 0 specialists skips cleanly with PASS
+    excl_dir = tmp_path / "excluded_dir"
+    excl_dir.mkdir()
+    uc_file = user_config_path(home=home)
+    write_user_config(uc_file, profile="strict", exclude_paths=[str(excl_dir)])
+    res_excl = run_doctor(repo_root=excl_dir, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    assert not has_failures(res_excl)
+    spec_excl = next(r for r in res_excl if r.name == "specialists")
+    assert spec_excl.status == "PASS"
+    assert "excluded by user config" in spec_excl.detail
+
+    # 5. Installing a user-level specialist skill turns strict specialists check into PASS
+    _add_user_specialist(home)
+    res_pass = run_doctor(repo_root=repo, home_dir=home, kit_root=kit, disk_usage_fn=disk_ok)
+    assert not has_failures(res_pass)
+    spec_pass = next(r for r in res_pass if r.name == "specialists")
+    assert spec_pass.status == "PASS"
+    assert "1 user-level specialist skill" in spec_pass.detail
+
+
+
 
 
 
