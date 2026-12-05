@@ -50,7 +50,7 @@ Prevent multi-harness drift by recording project-specific rules (outside `<!-- s
 
 - **Active monitoring:** stop scope creep, reviewer edits during freeze, forbidden actions (deploying, force-pushing, staging `git.blocked_staged_globs`, runaway tests), and low disk space immediately; escalate stalls right away.
 - **Anti-loop guardrails:** honor `hygiene.allow_overnight_loops` (`false` = stop at a clean checkpoint); pause to check in if findings repeat, fail to converge, or exceed `hygiene.max_followups_before_checkin` (`> 0`) new follow-ups; respect `bar.protected_files` and safety guards.
-- **Disk, secret, & scratchpad hygiene:** check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`) before every review/fix round; pass `--basetemp <session-scratchpad>/<subagent-temp>` and delete temp repo copies/`--basetemp` dirs before reporting; never force-push; verify `git diff --cached --name-only` blocks `git.blocked_staged_globs` (including `.stewardkit.local.toml`).
+- **Disk, secret, & scratchpad hygiene:** check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`) before every review/fix round; pass `--basetemp <session-scratchpad>/<subagent-temp>` and delete temp repo copies/`--basetemp` dirs before reporting; never force-push; verify `git diff --cached --name-only` blocks `git.blocked_staged_globs` (including `.stewardkit.local.toml`; gitignore-style `!` negation allowlists are evaluated in order, last match wins, with `"!.env.example"` allowed by default).
 
 ## Pitfalls
 
@@ -65,4 +65,4 @@ Prevent multi-harness drift by recording project-specific rules (outside `<!-- s
 2. Execution matched effective `profile` and `orchestration_mode` cleanly without fabricated delegation.
 3. Free disk at `hygiene.disk_check_path` meets `hygiene.min_free_disk_gb` (`> 0`).
 4. Any same-spot choice passes both test sets and is logged under **"Same-spot choices"** in `docs.how_it_works`.
-5. Zero `git.blocked_staged_globs` are staged, and all temp copies and `--basetemp` dirs are deleted.
+5. Zero files blocked by `git.blocked_staged_globs` (honoring ordered `!` negations) are staged, and all temp copies and `--basetemp` dirs are deleted.

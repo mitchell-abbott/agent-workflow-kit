@@ -28,7 +28,7 @@ Scale ceremony to `[stewardkit].profile`:
 Pre-flight:
 1. Check free disk at `hygiene.disk_check_path` against `hygiene.min_free_disk_gb` (`> 0`).
 2. Run tests under `tests.roots` (honoring `tests.ignore_globs`), plus `stewardkit check-tests` when `bar.require_tests_doc_parity = true`.
-3. **Checkpoint commit & push** (via git specialist when delegating): commit branch changes with zero `git.blocked_staged_globs` staged; check `git remote` and push to `origin` only if configured (never force-push; skip pushes cleanly in local-only repos).
+3. **Checkpoint commit & push** (via git specialist when delegating): commit branch changes with zero files blocked by `git.blocked_staged_globs` staged (gitignore-style `!` negations evaluated in order, last match wins; `"!.env.example"` allowed by default); check `git remote` and push to `origin` only if configured (never force-push; skip pushes cleanly in local-only repos).
 
 ### 2. Frozen Diff-Scoped Read-Only Review
 

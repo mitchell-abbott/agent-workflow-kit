@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import namedtuple
 import errno
 import hashlib
+import json
 import os
 from pathlib import Path
 import stat
@@ -2171,6 +2172,88 @@ def test_assert_contained_path_rejects_foreign_windows_drives_and_unc_without_pr
         assert not any(
             "server" in p.lower() or p.lower().startswith(foreign_drive.lower()) for p in probed
         ), probed
+
+
+def test_blocked_staged_globs_default_order_preservation_and_empty_negation_rejection(
+    tmp_path: Path,
+) -> None:
+    # 1. Default blocked_staged_globs includes "!.env.example" immediately after ".env.*"
+    env_glob_idx = DEFAULT_BLOCKED_STAGED_GLOBS.index(".env.*")
+    assert DEFAULT_BLOCKED_STAGED_GLOBS[env_glob_idx + 1] == "!.env.example"
+
+    # 2. GitConfig and TOML round-trips preserve ordered duplicates (no silent deduplication)
+    ordered_rules = [".env.*", "!.env.example", ".env.*"]
+    git_cfg = GitConfig(blocked_staged_globs=ordered_rules)
+    assert git_cfg.blocked_staged_globs == ordered_rules
+
+    repo = tmp_path / "repo"
+    write_config(repo, WorkflowConfig(git=git_cfg))
+    loaded = load_config(repo, include_user=False)
+    assert loaded.git.blocked_staged_globs == ordered_rules
+
+    home = tmp_path / "home"
+    uc_file = user_config_path(home=home, env={}, platform="linux")
+    write_user_config(uc_file, blocked_staged_globs=ordered_rules)
+    uc_data = load_user_config_data(home_dir=home, env={}, platform="linux")
+    assert uc_data is not None
+    assert uc_data.git["blocked_staged_globs"] == ordered_rules
+
+    # 3. Empty, whitespace-only, and anchor/dot-only negation or positive patterns raise ConfigError
+    empty_negations = ("!", "!   ", "!/", "!\\", "!///", "!./", "!.", "!/./")
+    empty_positives = ("/", "\\", "///", "./", ".", "/.")
+
+    for idx, bad_pattern in enumerate(empty_negations):
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            GitConfig(blocked_staged_globs=[".env.*", bad_pattern])
+
+        bad_repo = tmp_path / f"bad_neg_repo_{idx}"
+        bad_repo.mkdir()
+        (bad_repo / CONFIG_FILENAME).write_text(
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match="negation pattern must not be empty"):
+            load_config(bad_repo, include_user=False)
+
+    for idx, bad_pattern in enumerate(empty_positives):
+        with pytest.raises(ConfigError, match="pattern must not be empty"):
+            GitConfig(blocked_staged_globs=[".env.*", bad_pattern])
+
+        bad_repo = tmp_path / f"bad_pos_repo_{idx}"
+        bad_repo.mkdir()
+        (bad_repo / CONFIG_FILENAME).write_text(
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match="pattern must not be empty"):
+            load_config(bad_repo, include_user=False)
+
+    # User-level config rejects bare, whitespace, and anchor/dot-only entries (negated & positive)
+    for idx, (bad_pattern, expected_msg) in enumerate(
+        (
+            ("!", "negation pattern must not be empty"),
+            ("!   ", "negation pattern must not be empty"),
+            ("!/", "negation pattern must not be empty"),
+            ("!./", "negation pattern must not be empty"),
+            ("/", "pattern must not be empty"),
+            ("./", "pattern must not be empty"),
+        )
+    ):
+        bad_home = tmp_path / f"bad_home_{idx}"
+        bad_uc = user_config_path(home=bad_home, env={}, platform="linux")
+        with pytest.raises(ConfigError, match=expected_msg):
+            write_user_config(bad_uc, blocked_staged_globs=[".env.*", bad_pattern])
+        bad_uc.parent.mkdir(parents=True, exist_ok=True)
+        bad_uc.write_text(
+            "[stewardkit]\n[stewardkit.git]\n"
+            f"blocked_staged_globs = [\".env.*\", {json.dumps(bad_pattern)}]\n",
+            encoding="utf-8",
+        )
+        with pytest.raises(ConfigError, match=expected_msg):
+            load_user_config_data(home_dir=bad_home, env={}, platform="linux")
+
 
 
 

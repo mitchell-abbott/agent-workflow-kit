@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import fnmatch
 import json
@@ -23,6 +23,7 @@ from stewardkit.config import (
     assert_contained_path,
     load_config,
     load_user_config_data,
+    normalize_blocked_staged_glob_pattern,
     resolve_path_strict_cycles,
     user_config_path,
     validate_local_config,
@@ -37,8 +38,6 @@ from stewardkit.harnesses import (
 )
 from stewardkit.installer import MANAGED_SKILL_NAMES, _is_kit_root, find_kit_root, sync_repo
 from stewardkit.test_parity import check_tests_parity, find_unsupported_language_test_files
-
-_ALLOWED_ENV_SAMPLES = frozenset({".env.example", ".env.sample", ".env.template"})
 
 
 @dataclass(frozen=True)
@@ -538,18 +537,82 @@ def _check_repo_sync(
     )
 
 
-def _matches_blocked_staged_glob(path_str: str, patterns: list[str]) -> bool:
-    rel = path_str.replace("\\", "/")
-    name = Path(rel).name
-    name_lower = name.lower()
-    rel_lower = rel.lower()
-    for pattern in patterns:
-        pat_lower = pattern.lower()
-        if name_lower in _ALLOWED_ENV_SAMPLES and pat_lower == ".env.*":
+def _match_glob_segments(path_segs: tuple[str, ...], pat_segs: tuple[str, ...]) -> bool:
+    """Match normalized path segments against glob pattern segments (`O(P * S)` iterative DP)."""
+    collapsed: list[str] = []
+    for seg in pat_segs:
+        if seg == "**" and collapsed and collapsed[-1] == "**":
             continue
-        if fnmatch.fnmatch(name_lower, pat_lower) or fnmatch.fnmatch(rel_lower, pat_lower):
-            return True
-    return False
+        collapsed.append(seg)
+
+    m = len(collapsed)
+    n = len(path_segs)
+    if m == 0:
+        return n == 0
+
+    dp = [False] * (n + 1)
+    dp[0] = True
+
+    for i, pat in enumerate(collapsed):
+        next_dp = [False] * (n + 1)
+        if pat == "**":
+            if i == m - 1:
+                seen = False
+                for j in range(1, n + 1):
+                    if dp[j - 1]:
+                        seen = True
+                    next_dp[j] = seen
+            else:
+                seen = False
+                for j in range(n + 1):
+                    if dp[j]:
+                        seen = True
+                    next_dp[j] = seen
+        else:
+            for j in range(1, n + 1):
+                if dp[j - 1] and fnmatch.fnmatchcase(path_segs[j - 1], pat):
+                    next_dp[j] = True
+        dp = next_dp
+
+    return dp[n]
+
+
+def matches_blocked_staged_glob(path_str: str, patterns: Sequence[str]) -> bool:
+    """Return True if `path_str` is blocked by ordered `patterns` (with `!` negation, last match wins)."""
+    rel_norm = path_str.replace("\\", "/")
+    rel_segments = tuple(seg.lower() for seg in rel_norm.split("/") if seg and seg != ".")
+    if not rel_segments:
+        return False
+    name_lower = rel_segments[-1]
+
+    blocked = False
+    for pattern in patterns:
+        negated, anchored, dir_only, raw_segs = normalize_blocked_staged_glob_pattern(pattern)
+        if not raw_segs:
+            continue
+        pat_segs = tuple(seg.lower() for seg in raw_segs)
+        if dir_only:
+            if len(rel_segments) < 2:
+                matched = False
+            else:
+                if anchored or len(pat_segs) > 1:
+                    effective_segs = (*pat_segs, "**")
+                else:
+                    effective_segs = ("**", *pat_segs, "**")
+                matched = _match_glob_segments(rel_segments, effective_segs)
+        elif not anchored and len(pat_segs) == 1:
+            if pat_segs[0] == "**":
+                matched = True
+            else:
+                matched = fnmatch.fnmatchcase(name_lower, pat_segs[0])
+        else:
+            matched = _match_glob_segments(rel_segments, pat_segs)
+        if matched:
+            blocked = not negated
+    return blocked
+
+
+_matches_blocked_staged_glob = matches_blocked_staged_glob
 
 
 def _check_git_hygiene(repo_root: Path, cfg: WorkflowConfig) -> CheckResult:
@@ -588,7 +651,7 @@ def _check_git_hygiene(repo_root: Path, cfg: WorkflowConfig) -> CheckResult:
     bad_staged = [
         line.strip()
         for line in staged.stdout.splitlines()
-        if line.strip() and _matches_blocked_staged_glob(line.strip(), cfg.git.blocked_staged_globs)
+        if line.strip() and matches_blocked_staged_glob(line.strip(), cfg.git.blocked_staged_globs)
     ]
     if bad_staged:
         return CheckResult(

@@ -15,7 +15,7 @@ recommended_specialist_catalog = "https://github.com/msitarzewski/agency-agents"
 default_branch = "main"
 delivery_mode = "pull-request"
 merge_strategy = "squash"
-blocked_staged_globs = [".env", ".env.*", ".stewardkit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]
+blocked_staged_globs = [".env", ".env.*", "!.env.example", ".stewardkit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]
 
 [stewardkit.hygiene]
 min_free_disk_gb = 5.0

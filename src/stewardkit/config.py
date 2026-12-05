@@ -81,6 +81,7 @@ PROFILE_DEFAULTS: dict[str, dict[str, Any]] = {
 DEFAULT_BLOCKED_STAGED_GLOBS: tuple[str, ...] = (
     ".env",
     ".env.*",
+    "!.env.example",
     LOCAL_CONFIG_FILENAME,
     "*.db",
     "*.sqlite",
@@ -661,6 +662,7 @@ def _validate_str_list(
     allow_empty: bool = True,
     rel_paths: bool = False,
     allow_dot: bool = False,
+    dedupe: bool = True,
 ) -> list[str]:
     if not isinstance(value, list):
         raise ConfigError(f"{field_name} must be a list of strings")
@@ -673,7 +675,9 @@ def _validate_str_list(
             entry = _validate_rel_path(item, f"{field_name}[{idx}]", allow_dot=allow_dot)
         else:
             entry = _validate_nonempty_str(item, f"{field_name}[{idx}]")
-        if entry not in seen:
+        if not dedupe:
+            cleaned.append(entry)
+        elif entry not in seen:
             seen.add(entry)
             cleaned.append(entry)
     return cleaned
@@ -752,6 +756,27 @@ def _validate_timezone(value: Any) -> str:
     return tz
 
 
+def normalize_blocked_staged_glob_pattern(
+    pattern: str,
+) -> tuple[bool, bool, bool, tuple[str, ...]]:
+    """Parse a `git.blocked_staged_globs` entry into `(negated, anchored, dir_only, segments)`.
+
+    Normalizes separators to `/`, drops empty and `.` segments, detects leading `!`
+    negation, treats any `/` except trailing slashes as anchoring the rule to repo root,
+    and treats trailing `/` or `/.` as directory-only rules.
+    """
+    negated = pattern.startswith("!")
+    raw_pat = pattern[1:] if negated else pattern
+    if not raw_pat.strip():
+        return negated, False, False, ()
+    pat_norm = raw_pat.replace("\\", "/")
+    stripped_trailing = pat_norm.rstrip("/")
+    anchored = "/" in stripped_trailing
+    dir_only = pat_norm.endswith("/") or stripped_trailing.endswith("/.")
+    segments = tuple(seg for seg in pat_norm.split("/") if seg and seg != ".")
+    return negated, anchored, dir_only, segments
+
+
 @dataclass
 class GitConfig:
     """Git branch, delivery, merge, and staging hygiene rules (`[stewardkit.git]`)."""
@@ -785,7 +810,16 @@ class GitConfig:
             self.blocked_staged_globs,
             "git.blocked_staged_globs",
             allow_empty=True,
+            dedupe=False,
         )
+        for idx, entry in enumerate(self.blocked_staged_globs):
+            negated, _anchored, _dir_only, segments = normalize_blocked_staged_glob_pattern(entry)
+            if not segments:
+                if negated:
+                    raise ConfigError(
+                        f"git.blocked_staged_globs[{idx}] negation pattern must not be empty"
+                    )
+                raise ConfigError(f"git.blocked_staged_globs[{idx}] pattern must not be empty")
 
 
 @dataclass

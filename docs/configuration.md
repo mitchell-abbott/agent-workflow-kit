@@ -97,9 +97,9 @@ default_branch = "main"                # Protected default branch
 # delivery_mode = "pull-request"       # Omitted in minimal output when matching profile
 merge_strategy = "no-ff"               # "no-ff" | "squash" | "ff-only"
 blocked_staged_globs = [
-  ".env", ".env.*", ".stewardkit.local.toml",
+  ".env", ".env.*", "!.env.example", ".stewardkit.local.toml",
   "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key",
-]
+]                                      # Ordered gitignore-style rules (`!` allowlists; last match wins)
 
 [stewardkit.hygiene]
 min_free_disk_gb = 5.0                 # Finite float >= 0 (0 disables disk check)
@@ -154,7 +154,7 @@ ignore_globs = []                      # Globs excluded from discovery & doc-rea
 | `default_branch` | `str` | `"main"` (all profiles) | Non-empty string with no whitespace. | Locked to shared (inferred from git in Global Mode) | `default_branch = "develop"` |
 | `delivery_mode` | `str` | `direct-merge` / `pull-request` / `pull-request` | Must be `"pull-request"` or `"direct-merge"`. | Locked to shared (allowed in user config for Global Mode) | `delivery_mode = "pull-request"` |
 | `merge_strategy` | `str` | `"no-ff"` (all profiles) | Must be `"no-ff"`, `"squash"`, or `"ff-only"`. | Locked to shared | `merge_strategy = "squash"` |
-| `blocked_staged_globs` | `list[str]` | `[".env", ".env.*", ".stewardkit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]` | List of non-empty strings (may be empty `[]`). Checked by `doctor` against staged `ACMR` files (allowing `git rm`; `.env.example`/`.env.sample`/`.env.template` exempt from `.env.*`). | Locked to shared (allowed in user config for Global Mode) | `blocked_staged_globs = [".env", "*.pem"]` |
+| `blocked_staged_globs` | `list[str]` | `[".env", ".env.*", "!.env.example", ".stewardkit.local.toml", "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key"]` | List of non-empty strings (may be empty `[]`); empty or anchor/dot-only patterns (`"!"`, `"!/"`, `"./"`, `"/"`, `"."`) raise `ConfigError`. Checked by `doctor` against staged `ACMR` files (allowing `git rm`). Supports segment-aware gitignore-style `!` negation allowlist entries evaluated in order (last matching rule wins, preserving duplicate order for re-blocking): `*`/`?`/`[...]` match within a single path segment (never crossing `/`), `**` matches across directory segments (`a/**` matches nested files inside `a/`), leading `/` or `./` anchors to the repo root, unanchored patterns without `/` match both basename and repo-relative path, and trailing `/` matches files inside matching directories. | Locked to shared (allowed in user config for Global Mode) | `blocked_staged_globs = [".env", ".env.*", "!.env.example", "*.pem"]` |
 
 #### `[stewardkit.hygiene]` (4 keys)
 
@@ -300,9 +300,9 @@ orchestration_mode = "auto"            # Also acts as Project Mode fallback if o
 [stewardkit.git]
 delivery_mode = "pull-request"         # Global Mode default delivery mode
 blocked_staged_globs = [
-  ".env", ".env.*", ".stewardkit.local.toml",
+  ".env", ".env.*", "!.env.example", ".stewardkit.local.toml",
   "*.db", "*.sqlite", "*.sqlite3", "*.pem", "*.key",
-]
+]                                      # Ordered gitignore-style rules (`!` allowlists; last match wins)
 
 [stewardkit.hygiene]
 min_free_disk_gb = 10.0                # Project Mode fallback + Global Mode default
